@@ -93,6 +93,8 @@ func TestHTTPAuthorizationBoundaries(t *testing.T) {
 	dispatcherCookie := sessionCookie(t, ctx, sessions, dispatcher.ID)
 
 	t.Run("tech route boundaries", func(t *testing.T) {
+		expectStatus(t, router, techCookie, http.MethodGet, "/finance", http.StatusForbidden)
+		expectStatus(t, router, techCookie, http.MethodPost, "/finance/expenses", http.StatusForbidden)
 		expectStatus(t, router, techCookie, http.MethodGet, "/customers", http.StatusForbidden)
 		expectStatus(t, router, techCookie, http.MethodGet, "/assets", http.StatusForbidden)
 		expectStatus(t, router, techCookie, http.MethodGet, "/projects", http.StatusForbidden)
@@ -115,12 +117,18 @@ func TestHTTPAuthorizationBoundaries(t *testing.T) {
 	})
 
 	t.Run("dispatcher route boundaries", func(t *testing.T) {
+		expectStatus(t, router, dispatcherCookie, http.MethodGet, "/finance", http.StatusForbidden)
+		expectStatus(t, router, dispatcherCookie, http.MethodPost, "/finance/expenses", http.StatusForbidden)
 		expectStatus(t, router, dispatcherCookie, http.MethodGet, "/customers", http.StatusOK)
 		expectStatus(t, router, dispatcherCookie, http.MethodGet, "/invoices", http.StatusForbidden)
 		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/invoices/%d", invoice.ID), http.StatusForbidden)
 		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/estimates/%d", estimate.ID), http.StatusForbidden)
 		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/jobs/%d", assignedJob.ID), http.StatusOK)
 		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/jobs/%d", archivedJob.ID), http.StatusOK)
+	})
+
+	t.Run("admin finance route access", func(t *testing.T) {
+		expectStatus(t, router, adminCookie, http.MethodGet, "/finance", http.StatusOK)
 	})
 
 	t.Run("invoice tag route ownership and errors", func(t *testing.T) {
@@ -304,14 +312,15 @@ func openHandlerTestDB(t *testing.T) (*ent.Client, *pgxpool.Pool) {
 		t.Fatalf("configure handler test schema: %v", err)
 	}
 	if _, err := schemaDB.Exec(`
-		CREATE TABLE invoice_payments (id UUID PRIMARY KEY, company_id BIGINT NOT NULL, invoice_id BIGINT NOT NULL, amount_cents BIGINT NOT NULL, method TEXT NOT NULL, received_date DATE NOT NULL, reference TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '');
+			CREATE TABLE invoice_payments (id UUID PRIMARY KEY, company_id BIGINT NOT NULL, customer_id BIGINT NOT NULL, invoice_id BIGINT NOT NULL, amount_cents BIGINT NOT NULL, method TEXT NOT NULL, received_date DATE NOT NULL, reference TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '');
 		CREATE TABLE payment_invoice_allocations (payment_id UUID PRIMARY KEY, invoice_id BIGINT NOT NULL, amount_cents BIGINT NOT NULL);
 		CREATE TABLE customer_credits (id UUID PRIMARY KEY, company_id BIGINT NOT NULL, customer_id BIGINT NOT NULL, source_payment_id UUID NOT NULL, source_date DATE NOT NULL, original_amount_cents BIGINT NOT NULL);
 		CREATE TABLE credit_applications (id UUID PRIMARY KEY, company_id BIGINT NOT NULL, customer_id BIGINT NOT NULL, invoice_id BIGINT NOT NULL, credit_id UUID NOT NULL, amount_cents BIGINT NOT NULL, effective_date DATE NOT NULL);
 		CREATE TABLE credit_refunds (id UUID PRIMARY KEY, company_id BIGINT NOT NULL, customer_id BIGINT NOT NULL, amount_cents BIGINT NOT NULL, method TEXT NOT NULL, effective_date DATE NOT NULL, reference TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL);
-		CREATE TABLE credit_refund_allocations (refund_id UUID NOT NULL, credit_id UUID NOT NULL, amount_cents BIGINT NOT NULL, PRIMARY KEY(refund_id, credit_id));
-		CREATE TABLE settlement_reversals (id UUID PRIMARY KEY, operation_type TEXT NOT NULL, operation_id UUID NOT NULL, effective_date DATE NOT NULL, reason TEXT NOT NULL);
-	`); err != nil {
+			CREATE TABLE credit_refund_allocations (refund_id UUID NOT NULL, credit_id UUID NOT NULL, amount_cents BIGINT NOT NULL, PRIMARY KEY(refund_id, credit_id));
+			CREATE TABLE settlement_reversals (id UUID PRIMARY KEY, operation_type TEXT NOT NULL, operation_id UUID NOT NULL, effective_date DATE NOT NULL, reason TEXT NOT NULL);
+			CREATE TABLE finance_expenses (id BIGSERIAL PRIMARY KEY, company_id BIGINT NOT NULL, category TEXT NOT NULL, amount_cents BIGINT NOT NULL, paid_on DATE NOT NULL, comment TEXT NOT NULL DEFAULT '', responsible_user_id BIGINT NOT NULL, payee_user_id BIGINT, job_id BIGINT, created_by_user_id BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+		`); err != nil {
 		t.Fatalf("create settlement query tables: %v", err)
 	}
 

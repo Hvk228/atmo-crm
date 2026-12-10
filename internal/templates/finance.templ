@@ -1,0 +1,129 @@
+package templates
+
+import "fmt"
+
+templ FinancePage(p FinancePageData) {
+	@Layout("Финансы") {
+		@FinancePageContent(p)
+	}
+}
+
+templ FinancePageContent(p FinancePageData) {
+	<section class="page-heading">
+		<div><h1>Финансы</h1><p>Поступления и оплаченные расходы. Денежный результат не является бухгалтерской чистой прибылью.</p></div>
+	</section>
+	<nav aria-label="Период отчёта"><ul>
+		<li><a href="/finance?period=day" aria-current?={ p.PeriodKey == "day" }>День</a></li>
+		<li><a href="/finance?period=week" aria-current?={ p.PeriodKey == "week" }>Неделя</a></li>
+		<li><a href="/finance?period=month" aria-current?={ p.PeriodKey == "month" }>Месяц</a></li>
+		<li><strong>{ p.PeriodLabel }</strong></li>
+	</ul></nav>
+	if p.Flash != "" {
+		<article role="status">{ p.Flash }</article>
+	}
+	<div class="grid">
+			<article><header>Поступления клиентов</header><h2>{ p.Receipts }</h2><small>Полученные платежи за вычетом выплат возвратов клиентам</small></article>
+		<article><header>Оплаченные расходы</header><h2>{ p.Expenses }</h2><small>Расходы за выбранный период</small></article>
+			<article><header>Денежный результат</header><h2>{ p.MoneyResult }</h2><small>Чистые денежные поступления минус оплаченные расходы</small></article>
+		<article><header>Текущая задолженность клиентов</header><h2>{ p.Outstanding }</h2><small>Остаток по выставленным счетам</small></article>
+	</div>
+	<section>
+		<h2>Поступления по счетам</h2>
+		<div class="overflow-auto"><table><thead><tr><th>Дата</th><th>Счёт / клиент</th><th>Способ</th><th>Получено</th></tr></thead><tbody>
+			for _, row := range p.ReceiptRows {
+				<tr><td>{ row.Date }</td><td>{ row.Invoice }</td><td>{ row.Method }</td><td>{ row.Amount }</td></tr>
+			}
+			if len(p.ReceiptRows) == 0 {
+				<tr><td colspan="4">За период поступлений нет.</td></tr>
+			}
+		</tbody></table></div>
+			<small>Строки показывают полученные платежи из реестра FreeFSM; сводная сумма учитывает возвраты из реестра расчётов. Применение кредита не считается новым поступлением.</small>
+	</section>
+	<div class="grid">
+		<section>
+			<h2>Расходы по категориям</h2>
+			<div class="overflow-auto"><table><thead><tr><th>Категория</th><th>Сумма за период</th></tr></thead><tbody>
+				for _, row := range p.CategoryRows {
+					<tr><td>{ row.Label }</td><td>{ row.Amount }</td></tr>
+				}
+				if len(p.CategoryRows) == 0 {
+					<tr><td colspan="2">Расходов за период нет.</td></tr>
+				}
+			</tbody></table></div>
+		</section>
+		<section>
+			<h2>Выплаты мастерам</h2>
+			<div class="overflow-auto"><table><thead><tr><th>Сотрудник</th><th>Выплачено</th></tr></thead><tbody>
+				for _, row := range p.PayoutRows {
+					<tr><td>{ row.Payee }</td><td>{ row.Amount }</td></tr>
+				}
+				if len(p.PayoutRows) == 0 {
+					<tr><td colspan="2">Выплат за период нет.</td></tr>
+				}
+			</tbody></table></div>
+			<small>Выплаты входят в общую сумму расходов.</small>
+		</section>
+	</div>
+	<section>
+		<h2>Добавить расход или выплату</h2>
+		<form action="/finance/expenses" method="post" hx-boost="false">
+			<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
+			<div class="grid">
+				<label>Категория<select name="category" id="finance-category" required>
+					<option value="materials">Материалы и комплектующие</option>
+					<option value="master_payout">Выплата мастеру</option>
+					<option value="transport">Транспорт</option>
+					<option value="advertising">Реклама</option>
+					<option value="tools_equipment">Инструменты и оборудование</option>
+					<option value="other">Прочее</option>
+				</select></label>
+				<label>Сумма, ₽<input name="amount" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" placeholder="0,00" required/></label>
+				<label>Дата оплаты<input type="date" name="paid_on" value={ p.Today } required/></label>
+				<label>Ответственный<select name="responsible_id" required>
+					<option value="">Выберите сотрудника</option>
+					for _, u := range p.Users {
+						<option value={ fmt.Sprintf("%d", u.ID) }>{ u.Name } — { atmoRoleLabel(u.Role) }</option>
+					}
+				</select></label>
+				<label id="finance-payee-field" hidden>Мастер-получатель<select name="payee_id" id="finance-payee">
+					<option value="">Выберите мастера</option>
+					for _, u := range p.Users {
+						if u.Role == "tech" || u.Role == "technician" {
+							<option value={ fmt.Sprintf("%d", u.ID) }>{ u.Name }</option>
+						}
+					}
+				</select></label>
+				<label>Заказ (необязательно)<select name="job_id">
+					<option value="0">Без привязки</option>
+					for _, j := range p.Jobs {
+						<option value={ fmt.Sprintf("%d", j.ID) }>#{ fmt.Sprintf("%d", j.ID) } — { j.Title }</option>
+					}
+				</select></label>
+			</div>
+			<label>Комментарий<textarea name="comment" maxlength="4000" rows="2"></textarea></label>
+			<button type="submit">Записать расход</button>
+		</form>
+		<script>
+			(function(){var c=document.getElementById('finance-category'),f=document.getElementById('finance-payee-field'),p=document.getElementById('finance-payee');function sync(){var yes=c.value==='master_payout';f.hidden=!yes;p.required=yes;p.disabled=!yes;}c.addEventListener('change',sync);sync();})();
+		</script>
+	</section>
+	<section>
+		<h2>История расходов и выплат</h2>
+		<div class="overflow-auto"><table><thead><tr><th>Дата</th><th>Категория</th><th>Сумма</th><th>Ответственный / мастер</th><th>Заказ</th><th>Комментарий</th></tr></thead><tbody>
+			for _, row := range p.ExpenseRows {
+				<tr>
+					<td>{ row.Date }</td><td>{ row.Category }</td><td>{ row.Amount }</td>
+					<td>{ row.Responsible }
+						if row.Payee != "" {
+							<br/><small>Получатель: { row.Payee }</small>
+						}
+					</td>
+					<td>{ row.Job }</td><td>{ row.Comment }</td>
+				</tr>
+			}
+			if len(p.ExpenseRows) == 0 {
+				<tr><td colspan="6">Расходов за период нет.</td></tr>
+			}
+		</tbody></table></div>
+	</section>
+}

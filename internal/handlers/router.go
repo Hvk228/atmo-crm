@@ -82,6 +82,7 @@ func New(db *pgxpool.Pool, entClient *ent.Client, sessions *services.SessionServ
 	cfHandler := NewCustomFieldHandler(defSvc, activitySvc, depSvc)
 	timeEntrySvc := services.NewTimeEntryService(entClient)
 	dashboardHandler := NewDashboardHandler(services.NewDashboardService(entClient, db), timeEntrySvc)
+	financeHandler := NewFinanceHandler(services.NewFinanceService(db))
 	// File service
 	fileSvc := services.NewFileService(entClient, objects, cfg.UploadDir, cfg.MaxUploadSize)
 	fileHandler := NewFileHandler(fileSvc, activitySvc, policySvc, objects)
@@ -373,6 +374,8 @@ func New(db *pgxpool.Pool, entClient *ent.Client, sessions *services.SessionServ
 		// Admin-only routes
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.AdminOnly)
+			r.Get("/finance", financeHandler.Index)
+			r.Post("/finance/expenses", financeHandler.CreateExpense)
 			// Restore archived entities
 			r.Post("/customers/{id}/restore", customerHandler.Restore)
 			r.Post("/jobs/{id}/restore", jobHandler.Restore)

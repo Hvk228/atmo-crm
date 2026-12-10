@@ -1038,6 +1038,8 @@ func pageTitleFromPath(ctx context.Context) string {
 		return "Dashboard"
 	case "/schedule":
 		return "Schedule"
+	case "/finance":
+		return "Финансы"
 	case "/customers":
 		return "Customers"
 	case "/jobs":
