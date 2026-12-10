@@ -12,20 +12,20 @@ templ DashboardPage(p DashboardData) {
 		if canAdmin(ctx) {
 		<div class="dashboard-toolbar">
 			if p.EditMode {
-				<a href="/" role="button" class="outline">Готово</a>
-				<a href="/dashboard/widgets/new" role="button" class="outline">Добавить виджет</a>
+					<a href="/" class="btn btn-outline-primary">Готово</a>
+					<a href="/dashboard/widgets/new" class="btn btn-outline-primary">Добавить виджет</a>
 				if canAdmin(ctx) {
 					<form action="/dashboard/widgets/company-default" method="post">
 						<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-						<button type="submit" class="outline secondary">Сохранить для компании</button>
+					<button type="submit" class="btn btn-outline-secondary">Сохранить для компании</button>
 					</form>
 				}
 				<form action="/dashboard/widgets/reset" method="post">
 					<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-					<button type="submit" class="outline secondary">Сбросить</button>
+				<button type="submit" class="btn btn-outline-secondary">Сбросить</button>
 				</form>
 			} else {
-				<a href="/?edit_dashboard=1" role="button" class="outline">Настроить обзор</a>
+				<a href="/?edit_dashboard=1" class="btn btn-outline-primary">Настроить обзор</a>
 			}
 		</div>
 		}
@@ -33,16 +33,19 @@ templ DashboardPage(p DashboardData) {
 		<div class="dashboard-overview">
 			for _, w := range p.Widgets {
 				if w.Type == "customers" && canManageOperational(ctx) {
-					<article class="dashboard-stat">
-						@DashboardCardTop("Клиенты", w, p.EditMode)
-						<p class="dashboard-metric">{ fmt.Sprintf("%d", p.Stats.TotalCustomers) }</p>
+						<article class="dashboard-stat card">
+							@DashboardCardTop("Клиенты", w, p.EditMode)
+							<div class="card-body">
+							<p class="dashboard-metric">{ fmt.Sprintf("%d", p.Stats.TotalCustomers) }</p>
 						<p class="dashboard-meta">{ fmt.Sprintf("Новых за месяц: %d", p.Stats.NewCustomersThisMonth) }</p>
-						@DashboardMonthlyBars(p.Stats.CustomerMonths)
-						<footer><a href="/customers" role="button" class="outline">Клиенты</a></footer>
+							@DashboardMonthlyBars(p.Stats.CustomerMonths)
+							</div>
+							<footer class="card-footer"><a href="/customers" class="btn btn-outline-primary">Клиенты</a></footer>
 					</article>
 				} else if w.Type == "jobs" && canManageOperational(ctx) {
-					<article class="dashboard-stat">
-						@DashboardCardTop("Заказы", w, p.EditMode)
+						<article class="dashboard-stat card">
+							@DashboardCardTop("Заказы", w, p.EditMode)
+							<div class="card-body">
 						<p class="dashboard-metric">{ fmt.Sprintf("%d", p.Stats.TotalJobs) }</p>
 						<p class="dashboard-meta">
 							if p.Stats.JobsOverdue > 0 {
@@ -51,13 +54,15 @@ templ DashboardPage(p DashboardData) {
 								<span>Просроченных заказов нет</span>
 							}
 						</p>
-						@DashboardMonthlyBars(p.Stats.JobMonths)
-						<footer><a href="/jobs" role="button" class="outline">Заказы</a></footer>
+							@DashboardMonthlyBars(p.Stats.JobMonths)
+							</div>
+							<footer class="card-footer"><a href="/jobs" class="btn btn-outline-primary">Заказы</a></footer>
 					</article>
 				} else if w.Type == "today_overview" && canManageOperational(ctx) {
-					<article class="dashboard-stat dashboard-today">
-						@DashboardCardTop("Сегодня", w, p.EditMode)
-						<div class="dashboard-today-body">
+						<article class="dashboard-stat dashboard-today card">
+							@DashboardCardTop("Сегодня", w, p.EditMode)
+							<div class="card-body">
+							<div class="dashboard-today-body">
 							<div class="dashboard-today-grid">
 								<div><span>{ fmt.Sprintf("%d", p.Stats.NewJobsToday) }</span><small>Заказы</small></div>
 								<div><span>{ fmt.Sprintf("%d", p.Stats.CustomersCreatedToday) }</span><small>Клиенты</small></div>
@@ -69,16 +74,19 @@ templ DashboardPage(p DashboardData) {
 										<small>Готово</small>
 									</div>
 								</div>
+								</div>
 							</div>
-						</div>
-					</article>
-				} else if w.Type == "assigned_work" && !canManageOperational(ctx) {
-					<article class="dashboard-panel">
-						@DashboardCardTop("Мои заказы", w, p.EditMode)
-						<p>В разделе заказов и расписании показана только назначенная вам работа.</p>
-						<footer class="dashboard-assigned-actions">
-							<a href="/jobs" role="button" class="outline">Заказы</a>
-							<a href="/schedule" role="button" class="outline">Расписание</a>
+							</div>
+						</article>
+					} else if w.Type == "assigned_work" && !canManageOperational(ctx) {
+						<article class="dashboard-panel card">
+							@DashboardCardTop("Мои заказы", w, p.EditMode)
+							<div class="card-body">
+							<p>В разделе заказов и расписании показана только назначенная вам работа.</p>
+							</div>
+							<footer class="dashboard-assigned-actions card-footer">
+								<a href="/jobs" class="btn btn-outline-primary">Заказы</a>
+								<a href="/schedule" class="btn btn-outline-primary">Расписание</a>
 						</footer>
 					</article>
 				}
@@ -86,12 +94,12 @@ templ DashboardPage(p DashboardData) {
 		</div>
 		for _, w := range p.Widgets {
 			if w.Type == "recent_activity" && canManageOperational(ctx) {
-				<section class="dashboard-widget-panel">
+				<section class="dashboard-widget-panel card">
 					@DashboardCardTop("Последние действия", w, p.EditMode)
 					<div class="dashboard-work-queues">
-						<article class="dashboard-panel">
+						<article class="dashboard-panel card">
 							@DashboardSubcardTop("Последние заказы")
-							<table>
+							<div class="table-responsive"><table class="table table-vcenter table-striped card-table">
 								<thead><tr><th>Заказ</th><th>Клиент</th><th>Дата</th></tr></thead>
 								<tbody>
 									if len(p.Stats.RecentJobs) == 0 {
@@ -101,7 +109,7 @@ templ DashboardPage(p DashboardData) {
 										<tr><td><a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) }>{ j.DisplayName }</a></td><td>{ j.Customer }</td><td><small>{ j.CreatedAt }</small></td></tr>
 									}
 								</tbody>
-							</table>
+							</table></div>
 						</article>
 					</div>
 				</section>
@@ -111,15 +119,15 @@ templ DashboardPage(p DashboardData) {
 }
 
 templ DashboardCardTop(title string, w services.DashboardWidgetView, editMode bool) {
-	<div class="dashboard-card-top">
-		<header>{ atmoLabel(title) }</header>
+	<div class="dashboard-card-top card-header">
+		<h2 class="card-title">{ atmoLabel(title) }</h2>
 		@DashboardWidgetControls(w, editMode)
 	</div>
 }
 
 templ DashboardSubcardTop(title string) {
-	<div class="dashboard-card-top dashboard-subcard-top">
-		<header>{ atmoLabel(title) }</header>
+	<div class="dashboard-card-top dashboard-subcard-top card-header">
+		<h3 class="card-title">{ atmoLabel(title) }</h3>
 	</div>
 }
 
@@ -145,17 +153,17 @@ templ DashboardWidgetControls(w services.DashboardWidgetView, editMode bool) {
 				<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
 				<input type="hidden" name="widget_id" value={ fmt.Sprintf("%d", w.ID) }/>
 				<input type="hidden" name="direction" value="up"/>
-				<button type="submit" class="outline secondary dashboard-control-button" aria-label="Поднять виджет" title="Выше">↑</button>
+				<button type="submit" class="btn btn-outline-secondary dashboard-control-button" aria-label="Поднять виджет" title="Выше">↑</button>
 			</form>
 			<form action="/dashboard/widgets/reorder" method="post">
 				<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
 				<input type="hidden" name="widget_id" value={ fmt.Sprintf("%d", w.ID) }/>
 				<input type="hidden" name="direction" value="down"/>
-				<button type="submit" class="outline secondary dashboard-control-button" aria-label="Опустить виджет" title="Ниже">↓</button>
+				<button type="submit" class="btn btn-outline-secondary dashboard-control-button" aria-label="Опустить виджет" title="Ниже">↓</button>
 			</form>
 			<form action={ templ.URL(fmt.Sprintf("/dashboard/widgets/%d/remove", w.ID)) } method="post">
 				<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-				<button type="submit" class="outline secondary dashboard-control-button" aria-label="Удалить виджет" title="Удалить">×</button>
+				<button type="submit" class="btn btn-outline-secondary dashboard-control-button" aria-label="Удалить виджет" title="Удалить">×</button>
 			</form>
 		</div>
 	}
@@ -166,22 +174,24 @@ templ DashboardAddWidgetPage(p DashboardAddWidgetData) {
 		if canAdmin(ctx) {
 		<header class="dashboard-add-header">
 			<h2>Добавить виджет</h2>
-			<a href="/" role="button" class="outline">Вернуться к обзору</a>
+			<a href="/" class="btn btn-outline-primary">Вернуться к обзору</a>
 		</header>
 		<div class="dashboard-add-grid">
 			if len(p.Widgets) == 0 {
-				<article><p>Все доступные виджеты уже добавлены.</p></article>
+				<article class="card"><div class="card-body"><p class="text-secondary mb-0">Все доступные виджеты уже добавлены.</p></div></article>
 			}
 			for _, w := range p.Widgets {
 				if atmoDashboardWidgetVisible(ctx, w.Type) {
-				<article class="dashboard-add-card">
-					<header>{ atmoDashboardWidgetTitle(w.Type) }</header>
-					<p>{ atmoDashboardWidgetDescription(w.Type) }</p>
+					<article class="dashboard-add-card card">
+						<header class="card-header"><h3 class="card-title">{ atmoDashboardWidgetTitle(w.Type) }</h3></header>
+						<div class="card-body">
+						<p>{ atmoDashboardWidgetDescription(w.Type) }</p>
 					<form action="/dashboard/widgets/add" method="post">
 						<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
 						<input type="hidden" name="widget_type" value={ w.Type }/>
-						<button type="submit">Добавить виджет</button>
+						<button class="btn btn-primary" type="submit">Добавить виджет</button>
 					</form>
+						</div>
 				</article>
 				}
 			}

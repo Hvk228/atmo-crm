@@ -8,14 +8,14 @@ templ SchedulePage(p SchedulePageData) {
 		<div class="schedule-toolbar">
 			<div class="schedule-toolbar-main">
 				<div class="schedule-primary-tabs">
-					<a href={ templ.URL("/schedule?tab=list&period="+func() string { if p.Period != "" { return p.Period } else { return "month" } }()+"&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "list") }>Список</a>
-					<a href={ templ.URL("/schedule?tab=calendar&period="+func() string { if p.Period != "" && p.Period != "month" { return p.Period } else { return "month" } }()+"&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "calendar") }>Календарь</a>
+						<a href={ templ.URL("/schedule?tab=list&period="+func() string { if p.Period != "" { return p.Period } else { return "month" } }()+"&date="+p.Date) } role="button" class={ "btn btn-outline-secondary", scheduleTabClass(p.Tab == "list") }>Список</a>
+						<a href={ templ.URL("/schedule?tab=calendar&period="+func() string { if p.Period != "" && p.Period != "month" { return p.Period } else { return "month" } }()+"&date="+p.Date) } role="button" class={ "btn btn-outline-secondary", scheduleTabClass(p.Tab == "calendar") }>Календарь</a>
 					if canManageOperational(ctx) {
-						<a href={ templ.URL("/schedule?tab=dispatch&period="+func() string { if p.Period != "" { return p.Period } else { return "day" } }()+"&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "dispatch") }>Назначения</a>
+							<a href={ templ.URL("/schedule?tab=dispatch&period="+func() string { if p.Period != "" { return p.Period } else { return "day" } }()+"&date="+p.Date) } role="button" class={ "btn btn-outline-secondary", scheduleTabClass(p.Tab == "dispatch") }>Назначения</a>
 					}
-					<a href={ templ.URL("/schedule?tab=map&period=day&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "map") }>Карта</a>
+						<a href={ templ.URL("/schedule?tab=map&period=day&date="+p.Date) } role="button" class={ "btn btn-outline-secondary", scheduleTabClass(p.Tab == "map") }>Карта</a>
 					if canManageOperational(ctx) {
-						<a href="/jobs/new" role="button">Новый заказ</a>
+							<a href="/jobs/new" role="button" class="btn btn-primary">Новый заказ</a>
 					}
 				</div>
 			</div>
@@ -34,8 +34,8 @@ templ SchedulePage(p SchedulePageData) {
 				<div class="schedule-title-nav">
 					if p.IsList {
 						<div class="schedule-date-arrows">
-							<a href={ templ.URL(fmt.Sprintf("/schedule?tab=list&period=%s&date=%s", p.Period, p.PrevDate)) } role="button" class="outline">&larr;</a>
-							<a href={ templ.URL(fmt.Sprintf("/schedule?tab=list&period=%s&date=%s", p.Period, p.NextDate)) } role="button" class="outline">&rarr;</a>
+								<a href={ templ.URL(fmt.Sprintf("/schedule?tab=list&period=%s&date=%s", p.Period, p.PrevDate)) } role="button" class="btn btn-outline-secondary outline">&larr;</a>
+								<a href={ templ.URL(fmt.Sprintf("/schedule?tab=list&period=%s&date=%s", p.Period, p.NextDate)) } role="button" class="btn btn-outline-secondary outline">&rarr;</a>
 						</div>
 						<h3>{ atmoCalendarText(p.Title) }</h3>
 					} else if p.IsMonth {

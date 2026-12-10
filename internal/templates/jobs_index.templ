@@ -18,14 +18,14 @@ templ JobsListContent(p JobListPageData) {
 				for _, s := range p.Statuses {
 					<option value={ fmt.Sprintf("%d", s.Value) } selected?={ p.StatusID == s.Value }>{ s.Label }</option>
 				}
-			</select></label>
+				</select></label>
 		}
 		@JobsTable(p)
 	</div>
 }
 
 templ JobsTable(p JobListPageData) {
-	<div class="focused-list-results"><div class="work-queue-wrap"><table class="work-queue-table">
+		<div class="focused-list-results"><div class="work-queue-wrap table-responsive"><table class="table table-vcenter table-striped work-queue-table">
 		<thead><tr><th>Заказ / услуга</th><th>Клиент</th><th>Статус</th><th>Дата выезда</th><th>Мастер</th><th>Стоимость</th>
 			if canManageOperational(ctx) {
 				<th></th>
@@ -34,7 +34,7 @@ templ JobsTable(p JobListPageData) {
 		<tbody>
 			if len(p.Jobs) == 0 {
 				if canManageOperational(ctx) {
-					<tr><td colspan="7" class="work-queue-empty"><p>Заказы не найдены.</p><a href="/jobs/new" role="button" class="outline">Создать заказ</a></td></tr>
+						<tr><td colspan="7" class="work-queue-empty"><p>Заказы не найдены.</p><a href="/jobs/new" role="button" class="btn btn-primary outline">Создать заказ</a></td></tr>
 				} else {
 					<tr><td colspan="6" class="work-queue-empty"><p>Назначенных заказов пока нет.</p></td></tr>
 				}
@@ -43,10 +43,10 @@ templ JobsTable(p JobListPageData) {
 				<tr>
 					<td><a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="work-queue-title">{ j.DisplayName }</a></td>
 					<td>{ j.Customer }</td>
-					<td class="work-queue-status"><span class="status-badge" style={ badgeStyle(j.StatusColor) }>{ j.StatusName }</span></td>
+					<td class="work-queue-status"><span class="badge status-badge" style={ badgeStyle(j.StatusColor) }>{ j.StatusName }</span></td>
 					<td>{ atmoJobValue(j.StartTime) }</td><td>{ atmoJobValue(j.Technician) }</td><td>{ j.Cost }</td>
 					if canManageOperational(ctx) {
-						<td class="work-queue-actions"><a href={ templ.URL(fmt.Sprintf("/jobs/%d/edit", j.ID)) } role="button" class="outline small" aria-label={ fmt.Sprintf("Редактировать заказ %s", j.DisplayName) }>Редактировать</a></td>
+							<td class="work-queue-actions"><a href={ templ.URL(fmt.Sprintf("/jobs/%d/edit", j.ID)) } role="button" class="btn btn-outline-secondary btn-sm outline small" aria-label={ fmt.Sprintf("Редактировать заказ %s", j.DisplayName) }>Редактировать</a></td>
 					}
 				</tr>
 			}

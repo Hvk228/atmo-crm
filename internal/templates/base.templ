@@ -2,7 +2,7 @@ package templates
 
 templ Layout(title string, children ...templ.Component) {
 	<!DOCTYPE html>
-		<html lang="ru" class="no-js" data-theme={ themeFromCtx(ctx) } data-font-size={ fontSizeFromCtx(ctx) } data-static-version={ staticAssetVersion() }>
+			<html lang="ru" class="no-js" data-theme={ themeFromCtx(ctx) } data-bs-theme={ themeFromCtx(ctx) } data-font-size={ fontSizeFromCtx(ctx) } data-static-version={ staticAssetVersion() }>
 		<head>
 			<script>document.documentElement.classList.remove('no-js'); document.documentElement.classList.add('js');</script>
 			<meta charset="UTF-8"/>
@@ -14,9 +14,10 @@ templ Layout(title string, children ...templ.Component) {
 			<link rel="icon" type="image/png" sizes="16x16" href={ templ.URL(staticAsset("/static/img/favicon-16x16.png")) }/>
 			<link rel="apple-touch-icon" sizes="180x180" href={ templ.URL(staticAsset("/static/img/apple-touch-icon.png")) }/>
 			<link rel="manifest" href={ templ.URL(staticAsset("/static/img/site.webmanifest")) }/>
-			<link rel="stylesheet" href={ templ.URL(staticAsset("/static/css/pico.min.css")) }/>
-			<link rel="stylesheet" href={ templ.URL(staticAsset("/static/third_party/leaflet/leaflet.css")) }/>
-			<link rel="stylesheet" href={ templ.URL(staticAsset("/static/css/app.css")) }/>
+				<link rel="stylesheet" href={ templ.URL(staticAsset("/static/vendor/tabler/tabler.min.css")) }/>
+				<link rel="stylesheet" href={ templ.URL(staticAsset("/static/third_party/leaflet/leaflet.css")) }/>
+				<link rel="stylesheet" href={ templ.URL(staticAsset("/static/css/app.css")) }/>
+				<script src={ templ.URL(staticAsset("/static/vendor/tabler/tabler.min.js")) } defer></script>
 			<script src={ templ.URL(staticAsset("/static/js/htmx.min.js")) }></script>
 			<script>
 				document.addEventListener('htmx:configRequest', function(evt) {
@@ -29,11 +30,14 @@ templ Layout(title string, children ...templ.Component) {
 			<script src={ templ.URL(staticAsset("/static/js/alpine.min.js")) } defer></script>
 			<script src={ templ.URL(staticAsset("/static/js/password-fields.js")) } defer></script>
 			<script>
-				document.addEventListener('htmx:afterSettle', function(evt) {
-					if (window.Alpine && evt.detail && evt.detail.elt) {
-						Alpine.initTree(evt.detail.elt);
-					}
-					initScheduleMap();
+						document.addEventListener('htmx:afterSettle', function(evt) {
+							if (window.Alpine && evt.detail && evt.detail.elt) {
+								Alpine.initTree(evt.detail.elt);
+							}
+							if (window.tabler && evt.detail && evt.detail.elt) {
+								tabler.init(evt.detail.elt);
+							}
+							initScheduleMap();
 				});
 			</script>
 			<script>
@@ -98,9 +102,10 @@ templ Layout(title string, children ...templ.Component) {
 				}
 				function toggleTheme() {
 					var html = document.documentElement;
-					var current = html.getAttribute('data-theme');
-					var next = current === 'dark' ? 'light' : 'dark';
-					html.setAttribute('data-theme', next);
+						var current = html.getAttribute('data-theme');
+						var next = current === 'dark' ? 'light' : 'dark';
+						html.setAttribute('data-theme', next);
+						html.setAttribute('data-bs-theme', next);
 					document.cookie = 'theme=' + next + ';path=/;max-age=31536000';
 				}
 				function closeSidebar() {
@@ -119,57 +124,57 @@ templ Layout(title string, children ...templ.Component) {
 				document.addEventListener('DOMContentLoaded', initScheduleMap);
 			</script>
 		</head>
-		<body hx-boost="true">
-			<aside class="sidebar" id="sidebar">
-				<div class="sidebar-brand">
-					<img src={ templ.URL(staticAsset("/static/img/gear.png")) } alt=""/>
-					<strong>ATMO CRM</strong>
-				</div>
-				<hr class="sidebar-divider"/>
-				<nav aria-label="Основная навигация">
-					if getUser(ctx) != nil {
-						<a href="/jobs" class={ templ.KV("active", isActivePath(ctx, "/jobs")) }>Заказы</a>
-						if canManageOperational(ctx) {
-							<a href="/customers" class={ templ.KV("active", isActivePath(ctx, "/customers")) }>Клиенты</a>
-							<a href="/schedule" class={ templ.KV("active", isActivePath(ctx, "/schedule")) }>Расписание</a>
-						}
-					}
-				</nav>
-				if canAdmin(ctx) {
+			<body class="page" hx-boost="true">
+				<aside class="sidebar navbar navbar-vertical navbar-expand-lg" id="sidebar">
+					<div class="sidebar-brand navbar-brand">
+						<img src={ templ.URL(staticAsset("/static/img/gear.png")) } alt=""/>
+						<strong>ATMO CRM</strong>
+					</div>
 					<hr class="sidebar-divider"/>
-					<details class="dropdown">
-						<summary>Разделы руководителя</summary>
-						<ul>
-							<li><a href="/finance">Финансы</a></li>
-							<li><a href="/">Обзор и аналитика</a></li>
-							<li><a href="/invoices">Счета и оплаты</a></li>
-							<li><a href="/estimates">Сметы</a></li>
-							<li><a href="/projects">Проекты</a></li>
-							<li><a href="/assets">Оборудование</a></li>
-							<li><a href="/items">Номенклатура</a></li>
-							<li><a href="/timesheets">Учёт времени</a></li>
-							<li><a href="/activity">Журнал действий</a></li>
-						</ul>
-					</details>
-					<details class="dropdown">
-						<summary>Администрирование</summary>
-						<ul>
-							<li><a href="/users">Пользователи</a></li>
-							<li><a href="/settings">Настройки</a></li>
-						</ul>
-					</details>
-				}
-				<div class="sidebar-footer">ATMO CRM { appVersion() }</div>
-			</aside>
-			<div class="sidebar-overlay" id="sidebar-overlay" onclick="document.getElementById('sidebar').classList.remove('open')"></div>
-			<div class="main-content">
-			<header class="page-header">
-			<div class="header-left">
-				<button class="hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Открыть меню">&#9776;</button>
+					<nav class="navbar-nav" aria-label="Основная навигация">
+						if getUser(ctx) != nil {
+							<a href="/jobs" class={ "nav-link", templ.KV("active", isActivePath(ctx, "/jobs")) }>Заказы</a>
+							if canManageOperational(ctx) {
+								<a href="/customers" class={ "nav-link", templ.KV("active", isActivePath(ctx, "/customers")) }>Клиенты</a>
+								<a href="/schedule" class={ "nav-link", templ.KV("active", isActivePath(ctx, "/schedule")) }>Расписание</a>
+							}
+						}
+					</nav>
+					if canAdmin(ctx) {
+						<hr class="sidebar-divider"/>
+						<details class="sidebar-group">
+							<summary class="nav-link">Разделы руководителя</summary>
+							<ul class="navbar-nav sidebar-subnav">
+								<li class="nav-item"><a class="nav-link" href="/finance">Финансы</a></li>
+								<li class="nav-item"><a class="nav-link" href="/">Обзор и аналитика</a></li>
+								<li class="nav-item"><a class="nav-link" href="/invoices">Счета и оплаты</a></li>
+								<li class="nav-item"><a class="nav-link" href="/estimates">Сметы</a></li>
+								<li class="nav-item"><a class="nav-link" href="/projects">Проекты</a></li>
+								<li class="nav-item"><a class="nav-link" href="/assets">Оборудование</a></li>
+								<li class="nav-item"><a class="nav-link" href="/items">Номенклатура</a></li>
+								<li class="nav-item"><a class="nav-link" href="/timesheets">Учёт времени</a></li>
+								<li class="nav-item"><a class="nav-link" href="/activity">Журнал действий</a></li>
+							</ul>
+						</details>
+						<details class="sidebar-group">
+							<summary class="nav-link">Администрирование</summary>
+							<ul class="navbar-nav sidebar-subnav">
+								<li class="nav-item"><a class="nav-link" href="/users">Пользователи</a></li>
+								<li class="nav-item"><a class="nav-link" href="/settings">Настройки</a></li>
+							</ul>
+						</details>
+					}
+					<div class="sidebar-footer">ATMO CRM { appVersion() }</div>
+				</aside>
+				<div class="sidebar-overlay" id="sidebar-overlay" onclick="document.getElementById('sidebar').classList.remove('open')"></div>
+				<div class="main-content page-wrapper">
+				<header class="page-header navbar navbar-expand-md d-print-none">
+				<div class="header-left">
+					<button class="hamburger btn btn-icon btn-ghost-secondary d-md-none" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Открыть меню">&#9776;</button>
 				<span class="page-title">{ atmoPageTitle(ctx) }</span>
 			</div>
 				<div class="header-right">
-					<button class="theme-toggle" onclick="toggleTheme()" aria-label="Переключить тему">
+						<button class="theme-toggle btn btn-icon btn-ghost-secondary" onclick="toggleTheme()" aria-label="Переключить тему">
 						<svg class="theme-icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 							<path d="M12 2.25C12.4142 2.25 12.75 2.58579 12.75 3V5.25C12.75 5.66421 12.4142 6 12 6C11.5858 6 11.25 5.66421 11.25 5.25V3C11.25 2.58579 11.5858 2.25 12 2.25Z" fill="currentColor"/>
 							<path d="M7.5 12C7.5 9.51472 9.51472 7.5 12 7.5C14.4853 7.5 16.5 9.51472 16.5 12C16.5 14.4853 14.4853 16.5 12 16.5C9.51472 16.5 7.5 14.4853 7.5 12Z" fill="currentColor"/>
@@ -185,21 +190,17 @@ templ Layout(title string, children ...templ.Component) {
 							<path fill-rule="evenodd" clip-rule="evenodd" d="M9.52839 1.71786C9.74339 1.93286 9.80731 2.2564 9.69021 2.53701C9.2458 3.60204 9 4.77143 9 6.00013C9 10.9707 13.0294 15.0001 18 15.0001C19.2287 15.0001 20.3981 14.7543 21.4631 14.3099C21.7437 14.1928 22.0673 14.2567 22.2823 14.4717C22.4973 14.6867 22.5612 15.0103 22.4441 15.2909C20.8618 19.0828 17.1183 21.7501 12.75 21.7501C6.95101 21.7501 2.25 17.0491 2.25 11.2501C2.25 6.88184 4.91735 3.13829 8.70924 1.55603C8.98985 1.43894 9.31338 1.50286 9.52839 1.71786Z" fill="currentColor"/>
 						</svg>
 					</button>
-						if getUser(ctx) != nil {
-							<details class="dropdown">
-								<summary>{ getUser(ctx).Name } · { atmoRoleLabel(getUser(ctx).Role) }</summary>
-							<ul>
-								<li><a href="/preferences">Личные настройки</a></li>
-								<li><a href="/change-password">Сменить пароль</a></li>
-									<li>
-									<form action="/logout" method="post" hx-boost="false">
-										<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-										<button type="submit">Выйти</button>
-									</form>
-								</li>
-								</ul>
-							</details>
-						}
+							if getUser(ctx) != nil {
+								<div class="dropdown">
+									<button class="btn btn-outline-secondary dropdown-toggle header-user" type="button" data-bs-toggle="dropdown" aria-expanded="false">{ getUser(ctx).Name } · { atmoRoleLabel(getUser(ctx).Role) }</button>
+									<ul class="dropdown-menu dropdown-menu-end">
+										<li><a class="dropdown-item" href="/preferences">Личные настройки</a></li>
+										<li><a class="dropdown-item" href="/change-password">Сменить пароль</a></li>
+										<li><hr class="dropdown-divider"/></li>
+										<li><form action="/logout" method="post" hx-boost="false"><input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/><button class="dropdown-item" type="submit">Выйти</button></form></li>
+									</ul>
+								</div>
+							}
 					</div>
 				</header>
 				if getFlash(ctx) != "" {
@@ -212,7 +213,9 @@ templ Layout(title string, children ...templ.Component) {
 					</script>
 				}
 				<div class="page-body">
-					{ children... }
+					<div class="container-xl page-content">
+						{ children... }
+					</div>
 				</div>
 			</div>
 		</body>

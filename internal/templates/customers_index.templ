@@ -35,8 +35,8 @@ templ CustomerListContent(p CustomerListPageData) {
 
 templ CustomerTable(p CustomerListPageData) {
 	<div class="focused-list-results">
-		<div class="work-queue-wrap">
-			<table class="work-queue-table">
+			<div class="work-queue-wrap table-responsive">
+				<table class="table table-vcenter table-striped work-queue-table">
 			<thead>
 				<tr>
 					<th>Имя</th>
@@ -50,7 +50,7 @@ templ CustomerTable(p CustomerListPageData) {
 				if len(p.Customers) == 0 {
 					<tr><td colspan="5" class="work-queue-empty">
 						<p>Клиенты не найдены.</p>
-						<a href="/customers/new" role="button" class="outline">Добавить первого клиента</a>
+							<a href="/customers/new" role="button" class="btn btn-primary outline">Добавить первого клиента</a>
 					</td></tr>
 				}
 				for _, c := range p.Customers {
@@ -65,12 +65,12 @@ templ CustomerTable(p CustomerListPageData) {
 						</td>
 						<td>{ c.Email }</td>
 						<td>{ c.Phone }</td>
-						<td class="work-queue-status"><span class="status-badge" style={ badgeStyle(customerStatusColor(c.Status)) }>{ atmoLabel(c.Status) }</span></td>
+						<td class="work-queue-status"><span class="badge status-badge" style={ badgeStyle(customerStatusColor(c.Status)) }>{ atmoLabel(c.Status) }</span></td>
 						<td class="work-queue-actions">
-							<a href={ templ.URL(fmt.Sprintf("/customers/%d/edit", c.ID)) } role="button" class="outline small" aria-label={ fmt.Sprintf("Изменить: %s", c.DisplayName) }>Изменить</a>
+							<a href={ templ.URL(fmt.Sprintf("/customers/%d/edit", c.ID)) } role="button" class="btn btn-outline-secondary btn-sm outline small" aria-label={ fmt.Sprintf("Изменить: %s", c.DisplayName) }>Изменить</a>
 							<form action={ templ.URL(fmt.Sprintf("/customers/%d/delete", c.ID)) } method="post" hx-confirm="Архивировать этого клиента?">
 								<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-								<button class="outline contrast small" aria-label={ fmt.Sprintf("Удалить: %s", c.DisplayName) }>Удалить</button>
+								<button class="btn btn-outline-danger btn-sm outline contrast small" aria-label={ fmt.Sprintf("Удалить: %s", c.DisplayName) }>Архивировать</button>
 							</form>
 						</td>
 					</tr>

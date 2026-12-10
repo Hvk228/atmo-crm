@@ -12,46 +12,50 @@ templ FinancePageContent(p FinancePageData) {
 	<section class="page-heading">
 		<div><h1>Финансы</h1><p>Поступления и оплаченные расходы. Денежный результат не является бухгалтерской чистой прибылью.</p></div>
 	</section>
-	<nav class="finance-period-nav" aria-label="Период отчёта"><ul>
-		<li><a href="/finance?period=day" aria-current?={ p.PeriodKey == "day" }>День</a></li>
-		<li><a href="/finance?period=week" aria-current?={ p.PeriodKey == "week" }>Неделя</a></li>
-		<li><a href="/finance?period=month" aria-current?={ p.PeriodKey == "month" }>Месяц</a></li>
-		<li><strong>{ p.PeriodLabel }</strong></li>
+	<nav class="finance-period-nav" aria-label="Период отчёта"><ul class="nav nav-pills gap-1">
+		<li class="nav-item"><a class={ "nav-link", templ.KV("active", p.PeriodKey == "day") } aria-current?={ p.PeriodKey == "day" } href="/finance?period=day">День</a></li>
+		<li class="nav-item"><a class={ "nav-link", templ.KV("active", p.PeriodKey == "week") } aria-current?={ p.PeriodKey == "week" } href="/finance?period=week">Неделя</a></li>
+		<li class="nav-item"><a class={ "nav-link", templ.KV("active", p.PeriodKey == "month") } aria-current?={ p.PeriodKey == "month" } href="/finance?period=month">Месяц</a></li>
+		<li class="nav-item finance-period-label"><span class="nav-link text-secondary">{ p.PeriodLabel }</span></li>
 	</ul></nav>
 	if p.Flash != "" {
-		<article role="status">{ p.Flash }</article>
+		<div class="alert alert-success" role="status">{ p.Flash }</div>
 	}
-	<div class="finance-kpis">
-		<article class="finance-kpi finance-kpi-income"><small>Поступления клиентов</small><strong>{ p.Receipts }</strong><span>С учётом возвратов</span></article>
-		<article class="finance-kpi finance-kpi-expense"><small>Оплаченные расходы</small><strong>{ p.Expenses }</strong><span>За выбранный период</span></article>
-		<article class="finance-kpi finance-kpi-result"><small>Денежный результат</small><strong>{ p.MoneyResult }</strong><span>Поступления минус расходы</span></article>
-		<article class="finance-kpi finance-kpi-debt"><small>Задолженность клиентов</small><strong>{ p.Outstanding }</strong><span>Остаток по счетам</span></article>
+	<div class="finance-kpis row row-cards">
+		<div class="col-sm-6 col-xl-3"><article class="card finance-kpi finance-kpi-income"><div class="card-body"><div class="subheader">Поступления клиентов</div><div class="h2 mb-1">{ p.Receipts }</div><div class="text-secondary small">С учётом возвратов</div></div></article></div>
+		<div class="col-sm-6 col-xl-3"><article class="card finance-kpi finance-kpi-expense"><div class="card-body"><div class="subheader">Оплаченные расходы</div><div class="h2 mb-1">{ p.Expenses }</div><div class="text-secondary small">За выбранный период</div></div></article></div>
+		<div class="col-sm-6 col-xl-3"><article class="card finance-kpi finance-kpi-result"><div class="card-body"><div class="subheader">Денежный результат</div><div class="h2 mb-1">{ p.MoneyResult }</div><div class="text-secondary small">Поступления минус расходы</div></div></article></div>
+		<div class="col-sm-6 col-xl-3"><article class="card finance-kpi finance-kpi-debt"><div class="card-body"><div class="subheader">Задолженность клиентов</div><div class="h2 mb-1">{ p.Outstanding }</div><div class="text-secondary small">Остаток по счетам</div></div></article></div>
 	</div>
-	<div class="finance-visuals">
-		<section class="finance-panel finance-flow-panel">
-			<header><div><small>Сводка за период</small><h2>Движение денежных средств</h2></div><span class="finance-period-chip">{ p.PeriodLabel }</span></header>
-			<div class="finance-flow-chart" role="img" aria-label="Сравнение поступлений клиентов и оплаченных расходов за выбранный период">
-				<div class="finance-flow-row"><span>Поступления</span><div class="finance-flow-track"><i class="income" style={ fmt.Sprintf("width:%d%%", financeChartWidth(p.ReceiptsCents, financeChartMax(p.ReceiptsCents, p.ExpensesCents))) }></i></div><strong>{ p.Receipts }</strong></div>
-				<div class="finance-flow-row"><span>Расходы</span><div class="finance-flow-track"><i class="expense" style={ fmt.Sprintf("width:%d%%", financeChartWidth(p.ExpensesCents, financeChartMax(p.ReceiptsCents, p.ExpensesCents))) }></i></div><strong>{ p.Expenses }</strong></div>
-			</div>
-			<small class="finance-chart-note">Показаны фактические суммы за выбранный период.</small>
-		</section>
-		<section class="finance-panel finance-categories-panel">
-			<header><div><small>Состав затрат</small><h2>Расходы по категориям</h2></div></header>
-			if len(p.CategoryRows) == 0 {
-				<p class="finance-empty">Расходов за период нет.</p>
-			} else {
-				<div class="finance-category-bars">
-					for _, row := range p.CategoryRows {
-						<div class="finance-category-row"><div class="finance-category-label"><span>{ row.Label }</span><strong>{ row.Amount }</strong></div><div class="finance-flow-track"><i style={ fmt.Sprintf("width:%d%%", financeChartWidth(row.AmountCents, p.LargestCategoryCents)) }></i></div></div>
-					}
+	<div class="finance-visuals row row-cards">
+		<div class="col-xl-7"><section class="card finance-panel finance-flow-panel h-100">
+			<div class="card-header"><div><div class="subheader">Сводка за период</div><h2 class="card-title">Движение денежных средств</h2></div><span class="finance-period-chip">{ p.PeriodLabel }</span></div>
+			<div class="card-body">
+				<div class="finance-flow-chart" role="img" aria-label="Сравнение поступлений клиентов и оплаченных расходов за выбранный период">
+					<div class="finance-flow-row"><span>Поступления</span><div class="progress progress-sm finance-flow-track"><div class="progress-bar bg-success finance-income-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style={ fmt.Sprintf("width:%d%%", financeChartWidth(p.ReceiptsCents, financeChartMax(p.ReceiptsCents, p.ExpensesCents))) }></div></div><strong>{ p.Receipts }</strong></div>
+					<div class="finance-flow-row"><span>Расходы</span><div class="progress progress-sm finance-flow-track"><div class="progress-bar bg-purple finance-expense-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style={ fmt.Sprintf("width:%d%%", financeChartWidth(p.ExpensesCents, financeChartMax(p.ReceiptsCents, p.ExpensesCents))) }></div></div><strong>{ p.Expenses }</strong></div>
 				</div>
-			}
-		</section>
+				<small class="finance-chart-note">Показаны фактические суммы за выбранный период.</small>
+			</div>
+		</section></div>
+		<div class="col-xl-5"><section class="card finance-panel finance-categories-panel h-100">
+			<div class="card-header"><div><div class="subheader">Состав затрат</div><h2 class="card-title">Расходы по категориям</h2></div></div>
+			<div class="card-body">
+				if len(p.CategoryRows) == 0 {
+					<p class="finance-empty text-secondary">Расходов за период нет.</p>
+				} else {
+					<div class="finance-category-bars">
+						for _, row := range p.CategoryRows {
+							<div class="finance-category-row"><div class="finance-category-label"><span>{ row.Label }</span><strong>{ row.Amount }</strong></div><div class="progress progress-sm finance-flow-track"><div class="progress-bar bg-purple finance-category-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style={ fmt.Sprintf("width:%d%%", financeChartWidth(row.AmountCents, p.LargestCategoryCents)) }></div></div></div>
+						}
+					</div>
+				}
+			</div>
+		</section></div>
 	</div>
-	<section class="finance-panel finance-receipts-panel">
-		<div class="finance-section-heading"><div><small>Реестр платежей</small><h2>Поступления</h2></div><span class="finance-period-chip">{ p.PeriodLabel }</span></div>
-		<div class="overflow-auto"><table><thead><tr><th>Дата</th><th>Счёт / клиент</th><th>Способ</th><th>Получено</th></tr></thead><tbody>
+	<section class="card finance-panel finance-receipts-panel">
+		<div class="card-header"><div><div class="subheader">Реестр платежей</div><h2 class="card-title">Поступления</h2></div><span class="finance-period-chip">{ p.PeriodLabel }</span></div>
+		<div class="table-responsive"><table class="table table-vcenter table-striped card-table"><thead><tr><th>Дата</th><th>Счёт / клиент</th><th>Способ</th><th>Получено</th></tr></thead><tbody>
 			for _, row := range p.ReceiptRows {
 				<tr><td>{ row.Date }</td><td>{ row.Invoice }</td><td>{ row.Method }</td><td>{ row.Amount }</td></tr>
 			}
@@ -59,12 +63,12 @@ templ FinancePageContent(p FinancePageData) {
 				<tr><td colspan="4">За период поступлений нет.</td></tr>
 			}
 		</tbody></table></div>
-		<small>Строки показывают полученные платежи из реестра FreeFSM; сводная сумма учитывает возвраты из реестра расчётов. Применение кредита не считается новым поступлением.</small>
+		<div class="card-footer text-secondary small">Строки показывают полученные платежи из реестра FreeFSM; сводная сумма учитывает возвраты из реестра расчётов. Применение кредита не считается новым поступлением.</div>
 	</section>
-	<div class="finance-lower-grid">
-		<section class="finance-panel">
-			<h2>Расходы по категориям</h2>
-			<div class="overflow-auto"><table><thead><tr><th>Категория</th><th>Сумма за период</th></tr></thead><tbody>
+	<div class="finance-lower-grid row row-cards">
+		<div class="col-lg-6"><section class="card finance-panel h-100">
+			<div class="card-header"><h2 class="card-title">Расходы по категориям</h2></div>
+			<div class="table-responsive"><table class="table table-vcenter table-striped card-table"><thead><tr><th>Категория</th><th>Сумма за период</th></tr></thead><tbody>
 				for _, row := range p.CategoryRows {
 					<tr><td>{ row.Label }</td><td>{ row.Amount }</td></tr>
 				}
@@ -72,10 +76,10 @@ templ FinancePageContent(p FinancePageData) {
 					<tr><td colspan="2">Расходов за период нет.</td></tr>
 				}
 			</tbody></table></div>
-		</section>
-		<section class="finance-panel">
-			<h2>Выплаты мастерам</h2>
-			<div class="overflow-auto"><table><thead><tr><th>Сотрудник</th><th>Выплачено</th></tr></thead><tbody>
+		</section></div>
+		<div class="col-lg-6"><section class="card finance-panel h-100">
+			<div class="card-header"><h2 class="card-title">Выплаты мастерам</h2></div>
+			<div class="table-responsive"><table class="table table-vcenter table-striped card-table"><thead><tr><th>Сотрудник</th><th>Выплачено</th></tr></thead><tbody>
 				for _, row := range p.PayoutRows {
 					<tr><td>{ row.Payee }</td><td>{ row.Amount }</td></tr>
 				}
@@ -83,55 +87,55 @@ templ FinancePageContent(p FinancePageData) {
 					<tr><td colspan="2">Выплат за период нет.</td></tr>
 				}
 			</tbody></table></div>
-			<small>Выплаты входят в общую сумму расходов.</small>
-		</section>
+			<div class="card-footer text-secondary small">Выплаты входят в общую сумму расходов.</div>
+		</section></div>
 	</div>
-	<section class="finance-panel finance-expense-form">
-		<h2>Добавить расход или выплату</h2>
-		<form action="/finance/expenses" method="post" hx-boost="false">
+	<section class="card finance-panel finance-expense-form">
+		<div class="card-header"><h2 class="card-title">Добавить расход или выплату</h2></div>
+		<div class="card-body"><form action="/finance/expenses" method="post" hx-boost="false">
 			<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-			<div class="grid">
-				<label>Категория<select name="category" id="finance-category" required>
+			<div class="row g-3">
+				<div class="col-md-6 col-xl-4"><label class="form-label" for="finance-category">Категория</label><select class="form-select" name="category" id="finance-category" required>
 					<option value="materials">Материалы и комплектующие</option>
 					<option value="master_payout">Выплата мастеру</option>
 					<option value="transport">Транспорт</option>
 					<option value="advertising">Реклама</option>
 					<option value="tools_equipment">Инструменты и оборудование</option>
 					<option value="other">Прочее</option>
-				</select></label>
-				<label>Сумма, ₽<input name="amount" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" placeholder="0,00" required/></label>
-				<label>Дата оплаты<input type="date" name="paid_on" value={ p.Today } required/></label>
-				<label>Ответственный<select name="responsible_id" required>
+				</select></div>
+				<div class="col-md-6 col-xl-4"><label class="form-label" for="finance-amount">Сумма, ₽</label><input class="form-control" id="finance-amount" name="amount" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" placeholder="0,00" required/></div>
+				<div class="col-md-6 col-xl-4"><label class="form-label" for="finance-paid-on">Дата оплаты</label><input class="form-control" id="finance-paid-on" type="date" name="paid_on" value={ p.Today } required/></div>
+				<div class="col-md-6 col-xl-4"><label class="form-label" for="finance-responsible">Ответственный</label><select class="form-select" id="finance-responsible" name="responsible_id" required>
 					<option value="">Выберите сотрудника</option>
 					for _, u := range p.Users {
 						<option value={ fmt.Sprintf("%d", u.ID) }>{ u.Name } — { atmoRoleLabel(u.Role) }</option>
 					}
-				</select></label>
-				<label id="finance-payee-field" hidden>Мастер-получатель<select name="payee_id" id="finance-payee">
+				</select></div>
+				<div class="col-md-6 col-xl-4"><label class="form-label" for="finance-payee">Мастер-получатель</label><span id="finance-payee-field" hidden><select class="form-select" name="payee_id" id="finance-payee">
 					<option value="">Выберите мастера</option>
 					for _, u := range p.Users {
 						if u.Role == "tech" || u.Role == "technician" {
 							<option value={ fmt.Sprintf("%d", u.ID) }>{ u.Name }</option>
 						}
 					}
-				</select></label>
-				<label>Заказ (необязательно)<select name="job_id">
+				</select></span></div>
+				<div class="col-md-6 col-xl-4"><label class="form-label" for="finance-job">Заказ (необязательно)</label><select class="form-select" id="finance-job" name="job_id">
 					<option value="0">Без привязки</option>
 					for _, j := range p.Jobs {
 						<option value={ fmt.Sprintf("%d", j.ID) }>#{ fmt.Sprintf("%d", j.ID) } — { j.Title }</option>
 					}
-				</select></label>
+				</select></div>
+				<div class="col-12"><label class="form-label" for="finance-comment">Комментарий</label><textarea class="form-control" id="finance-comment" name="comment" maxlength="4000" rows="2"></textarea></div>
 			</div>
-			<label>Комментарий<textarea name="comment" maxlength="4000" rows="2"></textarea></label>
-			<button type="submit">Записать расход</button>
-		</form>
+			<div class="mt-3"><button class="btn btn-primary" type="submit">Записать расход</button></div>
+		</form></div>
 		<script>
 			(function(){var c=document.getElementById('finance-category'),f=document.getElementById('finance-payee-field'),p=document.getElementById('finance-payee');function sync(){var yes=c.value==='master_payout';f.hidden=!yes;p.required=yes;p.disabled=!yes;}c.addEventListener('change',sync);sync();})();
 		</script>
 	</section>
-	<section class="finance-panel">
-		<h2>История расходов и выплат</h2>
-		<div class="overflow-auto"><table><thead><tr><th>Дата</th><th>Категория</th><th>Сумма</th><th>Ответственный / мастер</th><th>Заказ</th><th>Комментарий</th></tr></thead><tbody>
+	<section class="card finance-panel">
+		<div class="card-header"><h2 class="card-title">История расходов и выплат</h2></div>
+		<div class="table-responsive"><table class="table table-vcenter table-striped card-table"><thead><tr><th>Дата</th><th>Категория</th><th>Сумма</th><th>Ответственный / мастер</th><th>Заказ</th><th>Комментарий</th></tr></thead><tbody>
 			for _, row := range p.ExpenseRows {
 				<tr>
 					<td>{ row.Date }</td><td>{ row.Category }</td><td>{ row.Amount }</td>
