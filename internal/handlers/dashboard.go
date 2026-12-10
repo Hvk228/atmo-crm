@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -14,12 +15,14 @@ import (
 )
 
 type DashboardHandler struct {
-	dashboardSvc *services.DashboardService
-	timeEntrySvc *services.TimeEntryService
+	dashboardSvc     *services.DashboardService
+	timeEntrySvc     *services.TimeEntryService
+	activitySvc      *services.ActivityService
+	activityResolver *services.ActivityResolver
 }
 
-func NewDashboardHandler(dashboardSvc *services.DashboardService, timeEntrySvc *services.TimeEntryService) *DashboardHandler {
-	return &DashboardHandler{dashboardSvc: dashboardSvc, timeEntrySvc: timeEntrySvc}
+func NewDashboardHandler(dashboardSvc *services.DashboardService, timeEntrySvc *services.TimeEntryService, activitySvc *services.ActivityService, resolver *services.ActivityResolver) *DashboardHandler {
+	return &DashboardHandler{dashboardSvc: dashboardSvc, timeEntrySvc: timeEntrySvc, activitySvc: activitySvc, activityResolver: resolver}
 }
 
 func (h *DashboardHandler) Index(w http.ResponseWriter, r *http.Request) {
@@ -39,11 +42,23 @@ func (h *DashboardHandler) Index(w http.ResponseWriter, r *http.Request) {
 	loc := middleware.CompanyLocation(r.Context())
 	clockWidget := templates.ClockWidgetData{}
 	stats := services.DashboardStats{}
+	var currentJobs []services.RecentJob
+	var actions []templates.DashboardRecentAction
 	if user.Role == "admin" {
 		var err error
 		stats, err = h.dashboardSvc.Stats(r.Context(), user.CompanyID, loc, middleware.CompanyFromContext(r.Context()))
 		if err != nil {
 			internalServerError(w, r, "load dashboard statistics", err)
+			return
+		}
+		currentJobs, err = h.dashboardSvc.CurrentJobs(r.Context(), user.CompanyID, 8)
+		if err != nil {
+			internalServerError(w, r, "load current dashboard jobs", err)
+			return
+		}
+		actions, err = h.recentActions(r, user)
+		if err != nil {
+			internalServerError(w, r, "load recent dashboard activity", err)
 			return
 		}
 	}
@@ -69,6 +84,8 @@ func (h *DashboardHandler) Index(w http.ResponseWriter, r *http.Request) {
 			ClockWidget: clockWidget,
 			Widgets:     widgets,
 			EditMode:    editDashboard,
+			CurrentJobs: currentJobs,
+			Activity:    actions,
 		}).Render(r.Context(), w)
 		return
 	}
@@ -77,6 +94,68 @@ func (h *DashboardHandler) Index(w http.ResponseWriter, r *http.Request) {
 		Stats:       stats,
 		ClockWidget: clockWidget,
 	}).Render(r.Context(), w)
+}
+
+func (h *DashboardHandler) recentActions(r *http.Request, user *middleware.UserInfo) ([]templates.DashboardRecentAction, error) {
+	page, err := h.activitySvc.List(r.Context(), services.ActivityListRequest{CompanyID: user.CompanyID, Scope: services.TenantActivityScope{IncludeAdminOnly: true}, Page: services.ActivityPageRequest{Limit: 8}})
+	if err != nil {
+		return nil, err
+	}
+	resolved, err := h.activityResolver.Resolve(r.Context(), user.CompanyID, services.ActivityViewer{ID: user.ID, Role: user.Role}, page.Entries)
+	if err != nil {
+		return nil, err
+	}
+	loc := middleware.CompanyLocation(r.Context())
+	out := make([]templates.DashboardRecentAction, 0, len(page.Entries))
+	for _, e := range page.Entries {
+		var meta templates.ActivityMetadata
+		_ = json.Unmarshal([]byte(e.Metadata), &meta)
+		actor := meta.ActorName
+		if actor == "" {
+			actor = resolved.ActorNames[e.ActorID]
+		}
+		if actor == "" {
+			actor = "Администратор"
+		}
+		target := resolved.Targets[e.Target]
+		name := meta.EntityName
+		if name == "" {
+			name = target.DisplayName
+		}
+		if name == "" {
+			name = e.HistoricalTarget
+		}
+		out = append(out, templates.DashboardRecentAction{ActorName: actor, Summary: dashboardActionText(e.Action), EntityName: name, EntityURL: target.URL, CreatedAt: e.CreatedAt.In(loc).Format("02.01.2006 15:04")})
+	}
+	return out, nil
+}
+func dashboardActionText(action string) string {
+	switch action {
+	case "created":
+		return "создал(а)"
+	case "updated":
+		return "изменил(а)"
+	case "deleted":
+		return "удалил(а)"
+	case "status_changed":
+		return "изменил(а) статус"
+	case "scheduled":
+		return "запланировал(а)"
+	case "rescheduled":
+		return "перенёс(ла)"
+	case "dispatched":
+		return "назначил(а)"
+	case "comment_added":
+		return "добавил(а) комментарий"
+	case "file_uploaded":
+		return "загрузил(а) файл"
+	case "payment_recorded":
+		return "зарегистрировал(а) оплату"
+	case "converted":
+		return "преобразовал(а)"
+	default:
+		return "выполнил(а) действие"
+	}
 }
 
 func (h *DashboardHandler) NewWidget(w http.ResponseWriter, r *http.Request) {

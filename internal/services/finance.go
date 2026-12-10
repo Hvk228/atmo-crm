@@ -47,9 +47,15 @@ type FinanceOverview struct {
 	Period                                                           FinancePeriod
 	ReceiptsCents, ExpensesCents, MoneyResultCents, OutstandingCents int64
 	Categories                                                       []FinanceCategoryTotal
+	DailyFlow                                                        []FinanceDailyFlow
 	Payouts                                                          []FinancePayoutTotal
 	Expenses                                                         []FinanceExpense
 	Receipts                                                         []FinanceReceipt
+	Refunds                                                          []FinanceRefund
+}
+type FinanceDailyFlow struct {
+	Date                         time.Time
+	ReceiptsCents, ExpensesCents int64
 }
 type FinanceCategoryTotal struct {
 	Category    string
@@ -69,6 +75,10 @@ type FinanceReceipt struct {
 	ID, InvoiceID, JobID                                  int64
 	PaymentID, Method, Customer, InvoiceTitle, ReceivedOn string
 	AmountCents                                           int64
+}
+type FinanceRefund struct {
+	ID, Method, Customer, EffectiveOn, Reason string
+	AmountCents                              int64
 }
 type FinanceUserOption struct {
 	ID         int64
@@ -245,7 +255,7 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, actor.CompanyID, req.Category,
 }
 
 func (s *FinanceService) Overview(ctx context.Context, actor FinanceActor, period FinancePeriod) (FinanceOverview, error) {
-	out := FinanceOverview{Period: period, Categories: []FinanceCategoryTotal{}, Payouts: []FinancePayoutTotal{}, Expenses: []FinanceExpense{}, Receipts: []FinanceReceipt{}}
+	out := FinanceOverview{Period: period, Categories: []FinanceCategoryTotal{}, Payouts: []FinancePayoutTotal{}, Expenses: []FinanceExpense{}, Receipts: []FinanceReceipt{}, Refunds: []FinanceRefund{}}
 	if err := s.authorize(ctx, actor); err != nil {
 		return out, err
 	}
@@ -280,7 +290,53 @@ AND NOT EXISTS(SELECT 1 FROM settlement_reversals r WHERE r.operation_type='paym
 		return out, err
 	}
 	rows.Close()
-	rows, err = s.db.Query(ctx, `SELECT e.payee_user_id,coalesce(u.name,'Сотрудник #'||e.payee_user_id::text),sum(e.amount_cents)
+	// Additive chart projection; never used for overview totals or reconciliation.
+	rows, err = s.db.Query(ctx, `WITH days AS (
+		SELECT series_date::date AS flow_date
+		FROM generate_series($2::date, ($3::date - 1), interval '1 day') AS series(series_date)
+	), receipts AS (
+		SELECT p.received_date AS flow_date, sum(p.amount_cents) AS amount
+		FROM invoice_payments p
+		JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+		WHERE p.company_id=$1 AND p.received_date >= $2::date AND p.received_date < $3::date
+			AND i.conversion_hidden_at IS NULL
+			AND NOT EXISTS(SELECT 1 FROM settlement_reversals x WHERE x.operation_type='payment' AND x.operation_id=p.id)
+		GROUP BY p.received_date
+	), refunds AS (
+		SELECT f.effective_date AS flow_date, sum(f.amount_cents) AS amount
+		FROM credit_refunds f
+		WHERE f.company_id=$1 AND f.effective_date >= $2::date AND f.effective_date < $3::date
+			AND NOT EXISTS(SELECT 1 FROM settlement_reversals x WHERE x.operation_type='credit_refund' AND x.operation_id=f.id)
+		GROUP BY f.effective_date
+	), expenses AS (
+		SELECT e.paid_on AS flow_date, sum(e.amount_cents) AS amount
+		FROM finance_expenses e
+		WHERE e.company_id=$1 AND e.paid_on >= $2::date AND e.paid_on < $3::date
+		GROUP BY e.paid_on
+	)
+	SELECT days.flow_date, coalesce(receipts.amount,0)-coalesce(refunds.amount,0), coalesce(expenses.amount,0)
+	FROM days
+	LEFT JOIN receipts USING(flow_date)
+	LEFT JOIN refunds USING(flow_date)
+	LEFT JOIN expenses USING(flow_date)
+	ORDER BY days.flow_date`, actor.CompanyID, start, end)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var x FinanceDailyFlow
+		if err = rows.Scan(&x.Date, &x.ReceiptsCents, &x.ExpensesCents); err != nil {
+			rows.Close()
+			return out, err
+		}
+		out.DailyFlow = append(out.DailyFlow, x)
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return out, err
+	}
+	rows.Close()
+	rows, err = s.db.Query(ctx, `SELECT e.payee_user_id,coalesce(u.name,'Сотрудник #' ||e.payee_user_id::text),sum(e.amount_cents)
 FROM finance_expenses e LEFT JOIN users u ON u.id=e.payee_user_id AND u.company_id=e.company_id
 WHERE e.company_id=$1 AND e.category='master_payout' AND e.paid_on >= $2::date AND e.paid_on < $3::date
 GROUP BY e.payee_user_id,u.name ORDER BY sum(e.amount_cents) DESC,coalesce(u.name,'')`, actor.CompanyID, start, end)
@@ -332,12 +388,35 @@ AND NOT EXISTS(SELECT 1 FROM settlement_reversals r WHERE r.operation_type='paym
 	for rows.Next() {
 		var x FinanceReceipt
 		var d time.Time
-			if err = rows.Scan(&x.PaymentID, &x.InvoiceID, &x.JobID, &x.AmountCents, &x.Method, &d, &x.Customer, &x.InvoiceTitle); err != nil {
+		if err = rows.Scan(&x.PaymentID, &x.InvoiceID, &x.JobID, &x.AmountCents, &x.Method, &d, &x.Customer, &x.InvoiceTitle); err != nil {
 			rows.Close()
 			return out, err
 		}
 		x.ReceivedOn = d.Format("2006-01-02")
 		out.Receipts = append(out.Receipts, x)
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return out, err
+	}
+	rows.Close()
+	rows, err = s.db.Query(ctx, `SELECT f.id::text,f.amount_cents,f.method,f.effective_date,coalesce(c.display_name,''),f.reason
+	FROM credit_refunds f JOIN customers c ON c.id=f.customer_id AND c.company_id=f.company_id
+	WHERE f.company_id=$1 AND f.effective_date >= $2::date AND f.effective_date < $3::date
+	AND NOT EXISTS(SELECT 1 FROM settlement_reversals r WHERE r.operation_type='credit_refund' AND r.operation_id=f.id)
+	ORDER BY f.effective_date DESC,f.id DESC LIMIT 100`, actor.CompanyID, start, end)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var x FinanceRefund
+		var d time.Time
+		if err = rows.Scan(&x.ID, &x.AmountCents, &x.Method, &d, &x.Customer, &x.Reason); err != nil {
+			rows.Close()
+			return out, err
+		}
+		x.EffectiveOn = d.Format("2006-01-02")
+		out.Refunds = append(out.Refunds, x)
 	}
 	if err = rows.Err(); err != nil {
 		rows.Close()

@@ -30,35 +30,60 @@ templ DashboardPage(p DashboardData) {
 		</div>
 		}
 
-		<div class="dashboard-overview">
-			for _, w := range p.Widgets {
-				if w.Type == "customers" && canManageOperational(ctx) {
-						<article class="dashboard-stat card">
-							@DashboardCardTop("Клиенты", w, p.EditMode)
-							<div class="card-body">
-							<p class="dashboard-metric">{ fmt.Sprintf("%d", p.Stats.TotalCustomers) }</p>
-						<p class="dashboard-meta">{ fmt.Sprintf("Новых за месяц: %d", p.Stats.NewCustomersThisMonth) }</p>
-							@DashboardMonthlyBars(p.Stats.CustomerMonths)
-							</div>
-							<footer class="card-footer"><a href="/customers" class="btn btn-outline-primary">Клиенты</a></footer>
-					</article>
-				} else if w.Type == "jobs" && canManageOperational(ctx) {
-						<article class="dashboard-stat card">
-							@DashboardCardTop("Заказы", w, p.EditMode)
-							<div class="card-body">
-						<p class="dashboard-metric">{ fmt.Sprintf("%d", p.Stats.TotalJobs) }</p>
-						<p class="dashboard-meta">
-							if p.Stats.JobsOverdue > 0 {
-								<span class="dashboard-danger">{ fmt.Sprintf("Просрочено: %d", p.Stats.JobsOverdue) }</span>
-							} else {
-								<span>Просроченных заказов нет</span>
+		<section class="dashboard-kpi-grid" aria-label="Ключевые показатели по заказам">
+			<article class="dashboard-stat dashboard-kpi card"><header class="card-header"><h2 class="card-title">Всего заказов</h2></header><div class="card-body"><p class="dashboard-metric">{ fmt.Sprintf("%d", p.Stats.TotalJobs) }</p><p class="dashboard-meta">Все заказы компании</p></div></article>
+			<article class="dashboard-stat dashboard-kpi card"><header class="card-header"><h2 class="card-title">Новые сегодня</h2></header><div class="card-body"><p class="dashboard-metric">{ fmt.Sprintf("%d", p.Stats.NewJobsToday) }</p><p class="dashboard-meta">Создано за текущий день</p></div></article>
+			<article class="dashboard-stat dashboard-kpi card"><header class="card-header"><h2 class="card-title">Запланировано сегодня</h2></header><div class="card-body"><p class="dashboard-metric">{ fmt.Sprintf("%d", p.Stats.JobsScheduledToday) }</p><p class="dashboard-meta">Визиты на текущий день</p></div></article>
+			<article class="dashboard-stat dashboard-kpi card"><header class="card-header"><h2 class="card-title">Завершено сегодня</h2></header><div class="card-body"><p class="dashboard-metric">{ fmt.Sprintf("%d", p.Stats.JobsCompletedToday) }</p><p class="dashboard-meta">Фактически завершено</p></div></article>
+		</section>
+		<div class="dashboard-highlights">
+			<section class="dashboard-widget-panel card">
+				<header class="card-header"><h2 class="card-title">Текущие заказы</h2><a href="/jobs" class="btn btn-sm btn-outline-primary">Все заказы</a></header>
+				<div class="table-responsive">
+					<table class="table table-vcenter table-striped card-table">
+						<thead><tr><th>Заказ</th><th>Клиент</th><th>Создан</th></tr></thead>
+						<tbody>
+							if len(p.CurrentJobs) == 0 {
+								<tr><td colspan="3" class="dashboard-empty">Текущих заказов нет</td></tr>
 							}
-						</p>
-							@DashboardMonthlyBars(p.Stats.JobMonths)
-							</div>
-							<footer class="card-footer"><a href="/jobs" class="btn btn-outline-primary">Заказы</a></footer>
-					</article>
-				} else if w.Type == "today_overview" && canManageOperational(ctx) {
+							for _, j := range p.CurrentJobs {
+								<tr>
+									<td><a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) }>{ j.DisplayName }</a></td>
+									<td>{ j.Customer }</td>
+									<td><small>{ j.CreatedAt }</small></td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section class="dashboard-widget-panel card">
+				<header class="card-header"><h2 class="card-title">Последние действия</h2></header>
+				<div class="card-body">
+					<ul class="dashboard-recent-actions">
+						if len(p.Activity) == 0 {
+							<li class="dashboard-empty">Действий пока нет</li>
+						}
+						for _, action := range p.Activity {
+							<li>
+								<span>
+									<strong>{ action.ActorName }</strong> { action.Summary }
+									if action.EntityURL != "" {
+										<a href={ templ.URL(action.EntityURL) }>{ action.EntityName }</a>
+									} else {
+										<span>{ action.EntityName }</span>
+									}
+								</span>
+								<time>{ action.CreatedAt }</time>
+							</li>
+						}
+					</ul>
+				</div>
+			</section>
+		</div>
+			<div class="dashboard-overview">
+			for _, w := range p.Widgets {
+				if w.Type == "today_overview" && canManageOperational(ctx) {
 						<article class="dashboard-stat dashboard-today card">
 							@DashboardCardTop("Сегодня", w, p.EditMode)
 							<div class="card-body">
@@ -89,34 +114,11 @@ templ DashboardPage(p DashboardData) {
 								<a href="/schedule" class="btn btn-outline-primary">Расписание</a>
 						</footer>
 					</article>
+					}
 				}
-			}
-		</div>
-		for _, w := range p.Widgets {
-			if w.Type == "recent_activity" && canManageOperational(ctx) {
-				<section class="dashboard-widget-panel card">
-					@DashboardCardTop("Последние действия", w, p.EditMode)
-					<div class="dashboard-work-queues">
-						<article class="dashboard-panel card">
-							@DashboardSubcardTop("Последние заказы")
-							<div class="table-responsive"><table class="table table-vcenter table-striped card-table">
-								<thead><tr><th>Заказ</th><th>Клиент</th><th>Дата</th></tr></thead>
-								<tbody>
-									if len(p.Stats.RecentJobs) == 0 {
-										<tr><td colspan="3" class="dashboard-empty">Заказов пока нет</td></tr>
-									}
-									for _, j := range p.Stats.RecentJobs {
-										<tr><td><a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) }>{ j.DisplayName }</a></td><td>{ j.Customer }</td><td><small>{ j.CreatedAt }</small></td></tr>
-									}
-								</tbody>
-							</table></div>
-						</article>
-					</div>
-				</section>
-			}
+			</div>
 		}
 	}
-}
 
 templ DashboardCardTop(title string, w services.DashboardWidgetView, editMode bool) {
 	<div class="dashboard-card-top card-header">

@@ -1,6 +1,9 @@
 package templates
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 templ FinancePage(p FinancePageData) {
 	@Layout("Финансы") {
@@ -27,59 +30,79 @@ templ FinancePageContent(p FinancePageData) {
 		<div class="col-sm-6 col-xl-3"><article class="card finance-kpi finance-kpi-result"><div class="card-body"><div class="subheader">Денежный результат</div><div class="h2 mb-1">{ p.MoneyResult }</div><div class="text-secondary small">Поступления минус расходы</div></div></article></div>
 		<div class="col-sm-6 col-xl-3"><article class="card finance-kpi finance-kpi-debt"><div class="card-body"><div class="subheader">Задолженность клиентов</div><div class="h2 mb-1">{ p.Outstanding }</div><div class="text-secondary small">Остаток по счетам</div></div></article></div>
 	</div>
-	<div class="finance-visuals row row-cards">
-		<div class="col-xl-7"><section class="card finance-panel finance-flow-panel h-100">
-			<div class="card-header"><div><div class="subheader">Сводка за период</div><h2 class="card-title">Движение денежных средств</h2></div><span class="finance-period-chip">{ p.PeriodLabel }</span></div>
-			<div class="card-body">
-				<div class="finance-flow-chart" role="img" aria-label="Сравнение поступлений клиентов и оплаченных расходов за выбранный период">
-					<div class="finance-flow-row"><span>Поступления</span><div class="progress progress-sm finance-flow-track"><div class="progress-bar bg-success finance-income-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style={ fmt.Sprintf("width:%d%%", financeChartWidth(p.ReceiptsCents, financeChartMax(p.ReceiptsCents, p.ExpensesCents))) }></div></div><strong>{ p.Receipts }</strong></div>
-					<div class="finance-flow-row"><span>Расходы</span><div class="progress progress-sm finance-flow-track"><div class="progress-bar bg-purple finance-expense-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style={ fmt.Sprintf("width:%d%%", financeChartWidth(p.ExpensesCents, financeChartMax(p.ReceiptsCents, p.ExpensesCents))) }></div></div><strong>{ p.Expenses }</strong></div>
+		<div class="finance-visuals row row-cards">
+			<div class="col-xl-7"><section class="card finance-panel finance-flow-panel h-100">
+					<div class="card-header"><div><div class="subheader">Движение средств · динамика по дням</div><h2 class="card-title">Движение денежных средств</h2></div><span class="finance-period-chip">{ p.PeriodLabel }</span></div>
+				<div class="card-body">
+					if p.HasChartData {
+						<div class="finance-flow-chart" role="img" aria-label="Фактические дневные поступления и оплаченные расходы за выбранный период">
+							<svg class="finance-flow-svg" viewBox="0 0 720 232" preserveAspectRatio="none" aria-hidden="true">
+								<line class="finance-flow-gridline" x1="42" x2="692" y1="54" y2="54"/>
+								<line class="finance-flow-gridline" x1="42" x2="692" y1="104" y2="104"/>
+								<line class="finance-flow-gridline" x1="42" x2="692" y1="154" y2="154"/>
+								<line class="finance-flow-zero" x1="42" x2="692" y1={ fmt.Sprintf("%.1f", financeFlowZeroY(p.FlowPoints)) } y2={ fmt.Sprintf("%.1f", financeFlowZeroY(p.FlowPoints)) }/>
+								<polyline class="finance-flow-income-line" points={ financeFlowPolyline(p.FlowPoints, true) }/>
+								<polyline class="finance-flow-expense-line" points={ financeFlowPolyline(p.FlowPoints, false) }/>
+								for i, point := range p.FlowPoints {
+									<circle class="finance-flow-income-dot" cx={ fmt.Sprintf("%.1f", financeFlowX(i, len(p.FlowPoints))) } cy={ fmt.Sprintf("%.1f", financeFlowY(p.FlowPoints, i, true)) } r="3.5"><title>{ fmt.Sprintf("%s · поступления %s", point.Label, point.Income) }</title></circle>
+									<circle class="finance-flow-expense-dot" cx={ fmt.Sprintf("%.1f", financeFlowX(i, len(p.FlowPoints))) } cy={ fmt.Sprintf("%.1f", financeFlowY(p.FlowPoints, i, false)) } r="3.5"><title>{ fmt.Sprintf("%s · расходы %s", point.Label, point.Expense) }</title></circle>
+									if financeFlowShowLabel(i, len(p.FlowPoints)) {
+										<text class="finance-flow-axis-label" x={ fmt.Sprintf("%.1f", financeFlowX(i, len(p.FlowPoints))) } y="214" text-anchor="middle">{ point.Label }</text>
+									}
+								}
+							</svg>
+						</div>
+						<ul class="finance-chart-legend" aria-label="Обозначения графика">
+							<li><span class="finance-legend-dot finance-legend-income"></span><span>Поступления с учётом возвратов</span></li>
+							<li><span class="finance-legend-dot finance-legend-expense"></span><span>Оплаченные расходы</span></li>
+						</ul>
+						<small class="finance-chart-note">Дневные суммы из учёта платежей и фактически оплаченных расходов.</small>
+					} else {
+						<div class="finance-empty-state"><span class="finance-empty-mark" aria-hidden="true">₽</span><strong>Пока нет денежных операций</strong><span>Когда появятся оплаты или расходы, здесь отобразится их динамика.</span></div>
+					}
 				</div>
-				<small class="finance-chart-note">Показаны фактические суммы за выбранный период.</small>
-			</div>
-		</section></div>
-		<div class="col-xl-5"><section class="card finance-panel finance-categories-panel h-100">
-			<div class="card-header"><div><div class="subheader">Состав затрат</div><h2 class="card-title">Расходы по категориям</h2></div></div>
-			<div class="card-body">
-				if len(p.CategoryRows) == 0 {
-					<p class="finance-empty text-secondary">Расходов за период нет.</p>
-				} else {
-					<div class="finance-category-bars">
-						for _, row := range p.CategoryRows {
-							<div class="finance-category-row"><div class="finance-category-label"><span>{ row.Label }</span><strong>{ row.Amount }</strong></div><div class="progress progress-sm finance-flow-track"><div class="progress-bar bg-purple finance-category-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style={ fmt.Sprintf("width:%d%%", financeChartWidth(row.AmountCents, p.LargestCategoryCents)) }></div></div></div>
-						}
-					</div>
-				}
-			</div>
+			</section></div>
+			<div class="col-xl-5"><section class="card finance-panel finance-categories-panel h-100">
+				<div class="card-header"><div><div class="subheader">Состав затрат</div><h2 class="card-title">Расходы по категориям</h2></div></div>
+				<div class="card-body">
+					if len(p.CategoryRows) == 0 {
+						<div class="finance-empty-state finance-empty-state-compact"><span class="finance-empty-mark" aria-hidden="true">₽</span><strong>Расходов пока нет</strong><span>Категории появятся после записи оплаченных расходов.</span></div>
+					} else {
+						<div class="finance-donut-layout">
+							<svg class="finance-donut-svg" viewBox="0 0 120 120" role="img" aria-label="Круговая диаграмма расходов по категориям">
+								<circle class="finance-donut-track" cx="60" cy="60" r="46" fill="none" stroke-width="15"/>
+								for i, row := range p.CategoryRows {
+									<circle class="finance-donut-segment" cx="60" cy="60" r="46" fill="none" stroke-width="15" transform="rotate(-90 60 60)" style={ fmt.Sprintf("stroke:%s;stroke-dasharray:%s;stroke-dashoffset:%s", financeDonutColor(i), financeDonutDash(p.CategoryRows, i), financeDonutOffset(p.CategoryRows, i)) }><title>{ fmt.Sprintf("%s: %s", row.Label, row.Amount) }</title></circle>
+								}
+								<text class="finance-donut-total-label" x="60" y="55" text-anchor="middle">Расходы</text>
+								<text class="finance-donut-total" x="60" y="71" text-anchor="middle">{ p.Expenses }</text>
+							</svg>
+							<ul class="finance-category-legend">
+								for i, row := range p.CategoryRows {
+									<li><span class="finance-category-swatch" style={ fmt.Sprintf("background-color:%s", financeDonutColor(i)) }></span><span class="finance-category-name">{ row.Label }</span><strong>{ row.Amount }</strong></li>
+								}
+							</ul>
+						</div>
+					}
+				</div>
 		</section></div>
 	</div>
-	<section class="card finance-panel finance-receipts-panel">
-		<div class="card-header"><div><div class="subheader">Реестр платежей</div><h2 class="card-title">Поступления</h2></div><span class="finance-period-chip">{ p.PeriodLabel }</span></div>
-		<div class="table-responsive"><table class="table table-vcenter table-striped card-table"><thead><tr><th>Дата</th><th>Счёт / клиент</th><th>Способ</th><th>Получено</th></tr></thead><tbody>
-			for _, row := range p.ReceiptRows {
-				<tr><td>{ row.Date }</td><td>{ row.Invoice }</td><td>{ row.Method }</td><td>{ row.Amount }</td></tr>
-			}
-			if len(p.ReceiptRows) == 0 {
-				<tr><td colspan="4">За период поступлений нет.</td></tr>
-			}
-		</tbody></table></div>
-		<div class="card-footer text-secondary small">Строки показывают полученные платежи из реестра FreeFSM; сводная сумма учитывает возвраты из реестра расчётов. Применение кредита не считается новым поступлением.</div>
-	</section>
-	<div class="finance-lower-grid row row-cards">
-		<div class="col-lg-6"><section class="card finance-panel h-100">
-			<div class="card-header"><h2 class="card-title">Расходы по категориям</h2></div>
-			<div class="table-responsive"><table class="table table-vcenter table-striped card-table"><thead><tr><th>Категория</th><th>Сумма за период</th></tr></thead><tbody>
-				for _, row := range p.CategoryRows {
-					<tr><td>{ row.Label }</td><td>{ row.Amount }</td></tr>
+		<section class="card finance-panel finance-receipts-panel">
+			<div class="card-header"><div><div class="subheader">Реестр операций</div><h2 class="card-title">Операции</h2></div><span class="finance-period-chip">{ p.PeriodLabel }</span></div>
+			<div class="table-responsive"><table class="table table-vcenter table-striped card-table"><thead><tr><th>Дата</th><th>Операция</th><th>Счёт, заказ или комментарий</th><th>Способ / ответственный</th><th class="text-end">Сумма</th></tr></thead><tbody>
+				for _, row := range p.Operations {
+					<tr><td>{ row.Date }</td><td>{ row.Kind }</td><td>{ row.Details }</td><td>{ row.Method }</td><td class="text-end fw-semibold">{ row.Amount }</td></tr>
 				}
-				if len(p.CategoryRows) == 0 {
-					<tr><td colspan="2">Расходов за период нет.</td></tr>
+				if len(p.Operations) == 0 {
+					<tr><td colspan="5"><div class="finance-table-empty"><strong>Операций за период пока нет</strong><span>Поступления и расходы появятся здесь после записи в системе.</span></div></td></tr>
 				}
 			</tbody></table></div>
-		</section></div>
-		<div class="col-lg-6"><section class="card finance-panel h-100">
-			<div class="card-header"><h2 class="card-title">Выплаты мастерам</h2></div>
-			<div class="table-responsive"><table class="table table-vcenter table-striped card-table"><thead><tr><th>Сотрудник</th><th>Выплачено</th></tr></thead><tbody>
+			<div class="card-footer text-secondary small">Поступления берутся из реестра платежей FreeFSM; расходы — из журнала оплаченных операций. Возвраты учитываются в сводных суммах.</div>
+		</section>
+		<div class="finance-lower-grid row row-cards">
+			<div class="col-12"><section class="card finance-panel h-100">
+				<div class="card-header"><h2 class="card-title">Выплаты мастерам</h2></div>
+				<div class="table-responsive"><table class="table table-vcenter table-striped card-table"><thead><tr><th>Сотрудник</th><th>Выплачено</th></tr></thead><tbody>
 				for _, row := range p.PayoutRows {
 					<tr><td>{ row.Payee }</td><td>{ row.Amount }</td></tr>
 				}
@@ -133,8 +156,8 @@ templ FinancePageContent(p FinancePageData) {
 			(function(){var c=document.getElementById('finance-category'),f=document.getElementById('finance-payee-field'),p=document.getElementById('finance-payee');function sync(){var yes=c.value==='master_payout';f.hidden=!yes;p.required=yes;p.disabled=!yes;}c.addEventListener('change',sync);sync();})();
 		</script>
 	</section>
-	<section class="card finance-panel">
-		<div class="card-header"><h2 class="card-title">История расходов и выплат</h2></div>
+		<section class="card finance-panel">
+			<div class="card-header"><h2 class="card-title">Подробности расходов и выплат</h2></div>
 		<div class="table-responsive"><table class="table table-vcenter table-striped card-table"><thead><tr><th>Дата</th><th>Категория</th><th>Сумма</th><th>Ответственный / мастер</th><th>Заказ</th><th>Комментарий</th></tr></thead><tbody>
 			for _, row := range p.ExpenseRows {
 				<tr>
@@ -159,4 +182,81 @@ func financeChartMax(first, second int64) int64 {
 		return first
 	}
 	return second
+}
+
+func financeFlowDomain(points []FinanceFlowPoint) (float64, float64) {
+	minimum, maximum := 0.0, 0.0
+	for _, point := range points {
+		income, expense := float64(point.IncomeCents), float64(point.ExpenseCents)
+		if income < minimum { minimum = income }
+		if expense < minimum { minimum = expense }
+		if income > maximum { maximum = income }
+		if expense > maximum { maximum = expense }
+	}
+	if minimum == maximum {
+		return -1, 1
+	}
+	padding := (maximum - minimum) * 0.08
+	if minimum < 0 { minimum -= padding }
+	if maximum > 0 { maximum += padding }
+	return minimum, maximum
+}
+
+func financeFlowX(index, count int) float64 {
+	if count <= 1 { return 367 }
+	return 42 + float64(index)*650/float64(count-1)
+}
+
+func financeFlowY(points []FinanceFlowPoint, index int, income bool) float64 {
+	if index < 0 || index >= len(points) { return 104 }
+	minimum, maximum := financeFlowDomain(points)
+	value := float64(points[index].ExpenseCents)
+	if income { value = float64(points[index].IncomeCents) }
+	return 188 - (value-minimum)*160/(maximum-minimum)
+}
+
+func financeFlowZeroY(points []FinanceFlowPoint) float64 {
+	minimum, maximum := financeFlowDomain(points)
+	return 188 - (0-minimum)*160/(maximum-minimum)
+}
+
+func financeFlowPolyline(points []FinanceFlowPoint, income bool) string {
+	var result strings.Builder
+	for i := range points {
+		if i > 0 { result.WriteByte(' ') }
+		result.WriteString(fmt.Sprintf("%.1f,%.1f", financeFlowX(i, len(points)), financeFlowY(points, i, income)))
+	}
+	return result.String()
+}
+
+func financeFlowShowLabel(index, count int) bool {
+	return count <= 8 || index == 0 || index == count-1 || index%5 == 0
+}
+
+func financeDonutTotals(rows []FinanceCategoryRow) float64 {
+	total := 0.0
+	for _, row := range rows { if row.AmountCents > 0 { total += float64(row.AmountCents) } }
+	return total
+}
+
+func financeDonutDash(rows []FinanceCategoryRow, index int) string {
+	const circumference = 2 * 3.141592653589793 * 46
+	total := financeDonutTotals(rows)
+	if total <= 0 || index < 0 || index >= len(rows) { return fmt.Sprintf("%.2f %.2f", circumference, circumference) }
+	segment := float64(rows[index].AmountCents) / total * circumference
+	return fmt.Sprintf("%.2f %.2f", segment, circumference-segment)
+}
+
+func financeDonutOffset(rows []FinanceCategoryRow, index int) string {
+	const circumference = 2 * 3.141592653589793 * 46
+	total, offset := financeDonutTotals(rows), 0.0
+	if total <= 0 { return "0" }
+	for i := 0; i < index && i < len(rows); i++ { if rows[i].AmountCents > 0 { offset += float64(rows[i].AmountCents) / total * circumference } }
+	return fmt.Sprintf("%.2f", -offset)
+}
+
+func financeDonutColor(index int) string {
+	colors := []string{"#2f9e74", "#60c4a4", "#8dd8c0", "#7869d8", "#edab69", "#9aa8b8"}
+	if index < 0 { return colors[0] }
+	return colors[index%len(colors)]
 }

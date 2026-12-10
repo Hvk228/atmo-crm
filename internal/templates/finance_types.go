@@ -4,12 +4,22 @@ type FinancePageData struct {
 	PeriodKey, PeriodLabel, PeriodStart, PeriodEnd, Today, Flash string
 	Receipts, Expenses, MoneyResult, Outstanding                 string
 	ReceiptsCents, ExpensesCents, LargestCategoryCents           int64
+	FlowPoints                                                   []FinanceFlowPoint
+	HasChartData                                                 bool
+	Operations                                                   []FinanceOperationRow
 	CategoryRows                                                 []FinanceCategoryRow
 	ExpenseRows                                                  []FinanceExpenseRow
 	ReceiptRows                                                  []FinanceReceiptRow
 	PayoutRows                                                   []FinancePayoutRow
 	Users                                                        []FinanceUserRow
 	Jobs                                                         []FinanceJobRow
+}
+type FinanceFlowPoint struct {
+	Label, Income, Expense string
+	IncomeCents, ExpenseCents int64
+}
+type FinanceOperationRow struct {
+	SortDate, Date, Kind, Details, Method, Amount string
 }
 type FinanceCategoryRow struct {
 	Label, Amount string

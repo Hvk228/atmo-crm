@@ -133,8 +133,14 @@ func TestFinanceExpenseAndDashboardIntegration(t *testing.T) {
 	if overview.ReceiptsCents != 10500 || overview.ExpensesCents != 1500 || overview.MoneyResultCents != 9000 || overview.OutstandingCents != 0 {
 		t.Fatalf("unexpected overview: %+v", overview)
 	}
+	if len(overview.DailyFlow) != 1 || overview.DailyFlow[0].ReceiptsCents != 10500 || overview.DailyFlow[0].ExpensesCents != 1500 {
+		t.Fatalf("daily chart projection does not match actual aggregates: %+v", overview.DailyFlow)
+	}
 	if len(overview.Receipts) != 2 || overview.Receipts[0].JobID != jobA || overview.Receipts[1].JobID != jobA {
 		t.Fatalf("payments not linked to source order: %+v", overview.Receipts)
+	}
+	if len(overview.Refunds) != 1 || overview.Refunds[0].AmountCents != 500 || overview.Refunds[0].Reason != "Test refund" {
+		t.Fatalf("unexpected refund operation rows: %+v", overview.Refunds)
 	}
 	if len(overview.Payouts) != 1 || overview.Payouts[0].PayeeID != masterA || overview.Payouts[0].AmountCents != 500 {
 		t.Fatalf("unexpected payout breakdown: %+v", overview.Payouts)
@@ -159,6 +165,9 @@ func TestFinanceExpenseAndDashboardIntegration(t *testing.T) {
 	}
 	if foreignOverview.ReceiptsCents != 0 || foreignOverview.ExpensesCents != 0 || foreignOverview.OutstandingCents != 0 {
 		t.Fatalf("cross-tenant totals leaked: %+v", foreignOverview)
+	}
+	if len(foreignOverview.DailyFlow) != 1 || foreignOverview.DailyFlow[0].ReceiptsCents != 0 || foreignOverview.DailyFlow[0].ExpensesCents != 0 {
+		t.Fatalf("cross-tenant chart data leaked: %+v", foreignOverview.DailyFlow)
 	}
 	week, err := finance.PeriodBounds(ctx, actor, "week")
 	if err != nil {

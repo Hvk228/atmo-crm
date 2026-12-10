@@ -87,6 +87,16 @@ type DashboardData struct {
 	ClockWidget ClockWidgetData
 	Widgets     []services.DashboardWidgetView
 	EditMode    bool
+	CurrentJobs []services.RecentJob
+	Activity    []DashboardRecentAction
+}
+
+type DashboardRecentAction struct {
+	ActorName  string
+	Summary    string
+	EntityName string
+	EntityURL  string
+	CreatedAt  string
 }
 
 type DashboardAddWidgetData struct {

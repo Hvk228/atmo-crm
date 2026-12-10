@@ -133,34 +133,34 @@ templ Layout(title string, children ...templ.Component) {
 					<hr class="sidebar-divider"/>
 					<nav class="navbar-nav" aria-label="Основная навигация">
 						if getUser(ctx) != nil {
-							<a href="/jobs" class={ "nav-link", templ.KV("active", isActivePath(ctx, "/jobs")) }>Заказы</a>
+								<a href="/jobs" class={ "nav-link", templ.KV("active", isActivePath(ctx, "/jobs")) }><svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V4h8v3M8 12h8M8 16h5"/></svg><span>Заказы</span></a>
 							if canManageOperational(ctx) {
-								<a href="/customers" class={ "nav-link", templ.KV("active", isActivePath(ctx, "/customers")) }>Клиенты</a>
-								<a href="/schedule" class={ "nav-link", templ.KV("active", isActivePath(ctx, "/schedule")) }>Расписание</a>
+									<a href="/customers" class={ "nav-link", templ.KV("active", isActivePath(ctx, "/customers")) }><svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM17 11a4 4 0 0 0 0-8M17 15h1a4 4 0 0 1 4 4v1"/></svg><span>Клиенты</span></a>
+									<a href="/schedule" class={ "nav-link", templ.KV("active", isActivePath(ctx, "/schedule")) }><svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v3M19 4v3M4 7h16v13H4zM8 11h3M8 15h6"/></svg><span>Расписание</span></a>
 							}
 						}
 					</nav>
 					if canAdmin(ctx) {
 						<hr class="sidebar-divider"/>
 						<details class="sidebar-group">
-							<summary class="nav-link">Разделы руководителя</summary>
+							<summary class="nav-link"><svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-6M16 7h4v4"/></svg><span>Разделы руководителя</span></summary>
 							<ul class="navbar-nav sidebar-subnav">
-								<li class="nav-item"><a class="nav-link" href="/finance">Финансы</a></li>
-								<li class="nav-item"><a class="nav-link" href="/">Обзор и аналитика</a></li>
-								<li class="nav-item"><a class="nav-link" href="/invoices">Счета и оплаты</a></li>
-								<li class="nav-item"><a class="nav-link" href="/estimates">Сметы</a></li>
-								<li class="nav-item"><a class="nav-link" href="/projects">Проекты</a></li>
-								<li class="nav-item"><a class="nav-link" href="/assets">Оборудование</a></li>
-								<li class="nav-item"><a class="nav-link" href="/items">Номенклатура</a></li>
-								<li class="nav-item"><a class="nav-link" href="/timesheets">Учёт времени</a></li>
-								<li class="nav-item"><a class="nav-link" href="/activity">Журнал действий</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/finance")) } href="/finance">Финансы</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/")) } href="/">Обзор и аналитика</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/invoices")) } href="/invoices">Счета и оплаты</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/estimates")) } href="/estimates">Сметы</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/projects")) } href="/projects">Проекты</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/assets")) } href="/assets">Оборудование</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/items")) } href="/items">Номенклатура</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/timesheets")) } href="/timesheets">Учёт времени</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/activity")) } href="/activity">Журнал действий</a></li>
 							</ul>
 						</details>
 						<details class="sidebar-group">
-							<summary class="nav-link">Администрирование</summary>
+							<summary class="nav-link"><svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 13v-2l2-.5.7-1.7-1.1-1.8 1.4-1.4 1.8 1.1 1.7-.7L11 4h2l.5 2 1.7.7 1.8-1.1 1.4 1.4-1.1 1.8.7 1.7 2 .5v2l-2 .5-.7 1.7 1.1 1.8-1.4 1.4-1.8-1.1-1.7.7L13 20h-2l-.5-2-1.7-.7L7 18.4l-1.4-1.4 1.1-1.8-.7-1.7z"/></svg><span>Администрирование</span></summary>
 							<ul class="navbar-nav sidebar-subnav">
-								<li class="nav-item"><a class="nav-link" href="/users">Пользователи</a></li>
-								<li class="nav-item"><a class="nav-link" href="/settings">Настройки</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/users")) } href="/users">Пользователи</a></li>
+								<li class="nav-item"><a class={ "nav-link", templ.KV("active", isActivePath(ctx, "/settings")) } href="/settings">Настройки</a></li>
 							</ul>
 						</details>
 					}

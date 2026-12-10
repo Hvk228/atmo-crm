@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/freefsm-project/freefsm/internal/ent"
@@ -107,6 +109,57 @@ type RecentJob struct {
 	DisplayName string
 	Customer    string
 	CreatedAt   string
+}
+
+// CurrentJobs returns open, non-deleted jobs for one company for dashboard presentation.
+func (s *DashboardService) CurrentJobs(ctx context.Context, companyID int64, limit int) ([]RecentJob, error) {
+	if companyID <= 0 {
+		return nil, fmt.Errorf("list current dashboard jobs: company is required")
+	}
+	if limit <= 0 || limit > 20 {
+		limit = 8
+	}
+	closedIDs := append(s.statusIDsByCategory(ctx, "job:completed"), s.statusIDsByCategory(ctx, "job:canceled")...)
+	closedIDs = append(closedIDs, s.statusIDsByCategory(ctx, "job:rejected")...)
+	query := s.client.Job.Query().Where(job.CompanyIDEQ(companyID), job.DeletedAtIsNil())
+	if len(closedIDs) > 0 {
+		query = query.Where(job.StatusIDNotIn(closedIDs...))
+	}
+	jobs, err := query.Order(ent.Desc(job.FieldStartTime), ent.Desc(job.FieldCreatedAt)).Limit(limit).All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list current dashboard jobs: %w", err)
+	}
+	customerIDs := make([]int64, 0, len(jobs))
+	for _, j := range jobs {
+		customerIDs = append(customerIDs, j.CustomerID)
+	}
+	var customers []*ent.Customer
+	if len(customerIDs) > 0 {
+		customers, err = s.client.Customer.Query().Where(customer.IDIn(customerIDs...), customer.CompanyIDEQ(companyID), customer.DeletedAtIsNil()).All(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("load current dashboard job customers: %w", err)
+		}
+	}
+	byID := make(map[int64]string, len(customers))
+	for _, c := range customers {
+		byID[c.ID] = strings.TrimSpace(c.FirstName + " " + c.LastName)
+		if byID[c.ID] == "" {
+			byID[c.ID] = c.CompanyName
+		}
+	}
+	out := make([]RecentJob, 0, len(jobs))
+	for _, j := range jobs {
+		name := strings.TrimSpace(j.JobType)
+		subtitle := strings.TrimSpace(j.Subtitle)
+		if subtitle != "" && !strings.HasPrefix(subtitle, "PREVIEW-") {
+			name = strings.TrimSpace(name + " — " + subtitle)
+		}
+		if name == "" {
+			name = fmt.Sprintf("Заказ №%d", j.ID)
+		}
+		out = append(out, RecentJob{ID: j.ID, DisplayName: name, Customer: byID[j.CustomerID], CreatedAt: j.CreatedAt.Format("02.01.2006")})
+	}
+	return out, nil
 }
 
 type RecentInvoice struct {
