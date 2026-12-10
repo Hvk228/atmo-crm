@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: freefsm
+      POSTGRES_USER: freefsm
+      POSTGRES_PASSWORD: ${FREEFSM_DB_PASSWORD:?Codespaces initializes local credentials}
+    volumes:
+      - atmo-preview-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U freefsm -d freefsm"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      dockerfile: .devcontainer/Dockerfile
+    command: ["sleep", "infinity"]
+    working_dir: /workspaces/atmo-crm
+    volumes:
+      - .:/workspaces/atmo-crm:cached
+    env_file:
+      - .env
+    environment:
+      FREEFSM_DB_HOST: db
+      FREEFSM_DB_PORT: "5432"
+      FREEFSM_DB_NAME: freefsm
+      FREEFSM_DB_USER: freefsm
+      FREEFSM_DB_SSLMODE: disable
+      FREEFSM_ADDR: ":3000"
+      FREEFSM_UPLOAD_DIR: /workspaces/atmo-crm/.preview/uploads
+      FREEFSM_STATE_DIR: /workspaces/atmo-crm/.preview/state
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  atmo-preview-postgres:

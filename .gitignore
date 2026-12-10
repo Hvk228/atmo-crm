@@ -6,6 +6,7 @@
 .env
 .env.bak
 freefsm.conf
+/.preview/
 
 # IDE
 .idea/
