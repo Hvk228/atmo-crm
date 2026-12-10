@@ -3,568 +3,196 @@ package templates
 import "fmt"
 
 templ JobForm(p JobFormPageData) {
-	@Layout(jobFormTitle(p.Job.ID)) {
-
-		<form action={ templ.URL(jobFormAction(p.Job.ID)) } method="post" autocomplete="off" class="compact-form" hx-history="false">
+	@Layout(atmoJobFormTitle(p.Job.ID)) {
+		<form action={ templ.URL(jobFormAction(p.Job.ID)) } method="post" autocomplete="off" class="compact-form" hx-history="false" id="atmo-job-form" data-customers={ p.CustomerInfoJSON }>
 			<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
 			<input type="hidden" name="form_mode" value={ jobFormMode(p.Job.ID) }/>
 			<input type="hidden" name="job_id" value={ fmt.Sprintf("%d", p.Job.ID) }/>
-			<label>
-				Customer <small class="required-marker">*</small>
-				<select name="customer_id" id="job-customer-select" required>
-					<option value="">Select a customer...</option>
-					for _, c := range p.Customers {
-						<option value={ fmt.Sprintf("%d", c.Value) } selected?={ p.Job.CustomerID == c.Value }>{ c.Label }</option>
-					}
-				</select>
-				if p.Errors["customer_id"] != "" {
-					<small class="error-msg">{ p.Errors["customer_id"] }</small>
-				}
-			</label>
+			<input type="hidden" name="atmo_form" value="1"/>
 			<div class="grid">
-				<label>
-					Project (optional)
-					<span class="select-with-action">
-						<select name="project_id" id="job-project-select" data-selected={ fmt.Sprintf("%d", p.Job.ProjectID) }>
-							<option value="0">No project</option>
-							for _, pr := range p.Projects {
-								<option value={ fmt.Sprintf("%d", pr.Value) } selected?={ p.Job.ProjectID == pr.Value }>{ pr.Label }</option>
-							}
-						</select>
-						<button type="button" class="outline select-action-button" onclick="openJobCreateModal('project')">Create</button>
-					</span>
-				</label>
-				<label>
-					Location (optional)
-					<span class="select-with-action">
-						<select name="location_id" id="job-location-select" data-selected={ fmt.Sprintf("%d", p.Job.LocationID) }>
-							<option value="0">No location</option>
-							for _, l := range p.Locations {
-								<option value={ fmt.Sprintf("%d", l.Value) } selected?={ p.Job.LocationID == l.Value }>{ l.Label }</option>
-							}
-						</select>
-						<button type="button" class="outline select-action-button" onclick="openJobCreateModal('location')">Create</button>
-					</span>
-				</label>
-			</div>
-	<div class="grid">
-		<label>
-			Asset (optional)
-			<span class="select-with-action">
-				<select name="asset_id" id="job-asset-select" data-selected={ fmt.Sprintf("%d", p.Job.AssetID) }>
-					<option value="0">No asset</option>
-					for _, a := range p.Assets {
-						<option value={ fmt.Sprintf("%d", a.Value) } selected?={ p.Job.AssetID == a.Value }>{ a.Label }</option>
-					}
-				</select>
-				<button type="button" class="outline select-action-button" onclick="openJobCreateModal('asset')">Create</button>
-			</span>
-			</label>
-		<label>
-			Contact (optional)
-			<span class="select-with-action">
-				<select name="customer_contact_id" id="contact-select" data-selected={ fmt.Sprintf("%d", p.Job.ContactID) }>
-					<option value="0">No contact</option>
-				</select>
-				<button type="button" class="outline select-action-button" onclick="openJobCreateModal('contact')">Create</button>
-			</span>
-		</label>
-	</div>
-	<div class="grid">
-		<label>
-			Job Type <small class="required-marker">*</small>
-			<input type="text" name="job_type" value={ p.Job.JobType } placeholder="e.g. Installation, Repair" required/>
-			if p.Errors["job_type"] != "" {
-				<small class="error-msg">{ p.Errors["job_type"] }</small>
-			}
-		</label>
-		<label>
-			Subtitle
-			<input type="text" name="subtitle" value={ p.Job.Subtitle } placeholder="Optional"/>
-		</label>
-	</div>
-			<div class="grid">
-				<label>
-					Billing Type
-					<select name="billing_type">
-						for _, b := range p.BillingTypes {
-							<option value={ b } selected?={ p.Job.BillingType == b }>{ b }</option>
+				<label>Клиент <small class="required-marker">*</small>
+					<select name="customer_id" id="job-customer-select" required>
+						<option value="">Выберите клиента</option>
+						for _, c := range p.Customers {
+							<option value={ fmt.Sprintf("%d", c.Value) } selected?={ p.Job.CustomerID == c.Value }>{ c.Label }</option>
 						}
 					</select>
+					if p.Errors["customer_id"] != "" {
+						<small class="error-msg">{ p.Errors["customer_id"] }</small>
+					}
+				</label>
+				<label>Телефон клиента
+					<input type="tel" id="job-customer-phone" value={ p.Job.CustomerPhone } readonly placeholder="Не указан"/>
+					<small>Из карточки клиента</small>
 				</label>
 			</div>
+			<label>Полный адрес выезда
+				<span class="select-with-action">
+					<select name="location_id" id="job-location-select">
+						<option value="0">Основной адрес клиента</option>
+						for _, l := range p.Locations {
+							<option value={ fmt.Sprintf("%d", l.Value) } selected?={ p.Job.LocationID == l.Value }>{ l.Label }</option>
+						}
+					</select>
+					<button type="button" class="outline select-action-button" onclick="openJobCreateModal('location')">Добавить адрес</button>
+				</span>
+				<small id="job-address-preview">{ p.Job.LocationAddress }</small>
+			</label>
+			<label>Контакт на месте
+				<select name="customer_contact_id" id="contact-select">
+					<option value="0">Клиент</option>
+					for _, c := range p.Contacts {
+						<option value={ fmt.Sprintf("%d", c.Value) } selected?={ p.Job.ContactID == c.Value }>{ c.Label }</option>
+					}
+				</select>
+			</label>
+			<label>Услуга <small class="required-marker">*</small>
+				<input type="text" name="job_type" value={ p.Job.JobType } placeholder="Например, ремонт компьютера" required/>
+				if p.Errors["job_type"] != "" {
+					<small class="error-msg">{ p.Errors["job_type"] }</small>
+				}
+			</label>
+			<label>Описание проблемы
+				<textarea name="subtitle" rows="3" placeholder="Что необходимо сделать">{ p.Job.Subtitle }</textarea>
+			</label>
+			if p.Job.Notes != "" {
+				<label>Дополнительное описание проблемы<textarea name="notes" rows="3">{ p.Job.Notes }</textarea></label>
+			}
 			<div class="grid">
-				<label>
-					Start Time
-					<input type="datetime-local" name="start_time" step="900" value={ p.Job.StartTime }/>
+				<label>Дата и время выезда
+					<input type="datetime-local" name="start_time" value={ p.Job.StartTime }/>
+					if p.Errors["start_time"] != "" {
+						<small class="error-msg">{ p.Errors["start_time"] }</small>
+					}
 				</label>
-				<label>
-					End Time
-					<input type="datetime-local" name="end_time" step="900" value={ p.Job.EndTime }/>
-				</label>
-			</div>
-			<label>
-				Due Date
-				<input type="date" name="due_date" value={ p.Job.DueDate }/>
-			</label>
-			<label>
-				Notes
-				<textarea name="notes" rows="3">{ p.Job.Notes }</textarea>
-			</label>
-			<label>
-				Tech Notes
-				<textarea name="tech_notes" rows="3">{ p.Job.TechNotes }</textarea>
-			</label>
-			@CustomFieldsWidget(CustomFieldsWidgetData{Fields: p.CustomFields, EditMode: true})
-			<fieldset x-data="visitsEditor()" data-existing={ p.ExistingVisitsJSON }>
-				<legend>Visits</legend>
-				<table>
-					<thead><tr><th>Date</th><th>Start</th><th>End</th><th>Notes</th><th></th></tr></thead>
-					<tbody>
-						<template x-for="(v, idx) in items" :key="idx">
-							<tr>
-								<td><input type="date" x-model="v.date"></td>
-								<td><input type="time" step="900" x-model="v.start_time"></td>
-								<td><input type="time" step="900" x-model="v.end_time"></td>
-								<td><input type="text" x-model="v.notes"></td>
-								<td><button @click.prevent="remove(idx)" class="outline contrast small">X</button></td>
-							</tr>
-						</template>
-					</tbody>
-				</table>
-				<button @click.prevent="add()" class="outline">+ Add Visit</button>
-				<input type="hidden" name="visits" :value="json">
-			</fieldset>
-			<fieldset x-data="assignmentsEditor()" data-existing={ p.ExistingAssignmentsJSON }>
-				<legend>Assignments</legend>
-				<table>
-					<thead><tr><th>User</th><th>Role</th><th></th></tr></thead>
-					<tbody>
-						<template x-for="(a, idx) in items" :key="idx">
-							<tr>
-								<td>
-									<select x-model.number="a.user_id">
-										<option value="0">Select user...</option>
-										<option :value="a.preserved_user_id || 0" :hidden="!a.preserved_user_id" :disabled="!a.preserved_user_id" x-text="a.preserved_user_id ? a.name + ' (inactive)' : ''"></option>
-										for _, u := range p.Users {
-											<option value={ fmt.Sprintf("%d", u.Value) }>{ u.Label }</option>
-										}
-									</select>
-									<small x-show="!a.user_id && a.name" x-text="'Legacy assignment: ' + a.name"></small>
-								</td>
-								<td><input type="text" x-model="a.role"></td>
-								<td><button @click.prevent="remove(idx)" class="outline contrast small">X</button></td>
-							</tr>
-						</template>
-					</tbody>
-				</table>
-				<button @click.prevent="add()" class="outline">+ Add Assignment</button>
-				<input type="hidden" name="assignments" :value="json">
-			</fieldset>
-			<fieldset x-data="subtasksEditor()" data-existing={ p.ExistingSubtasksJSON }>
-				<legend>Subtasks</legend>
-				<table>
-					<thead><tr><th>Title</th><th>Completed</th><th>Order</th><th></th></tr></thead>
-					<tbody>
-						<template x-for="(st, idx) in items" :key="idx">
-							<tr>
-								<td><input type="text" x-model="st.title" placeholder="e.g. Pre-site survey"></td>
-								<td><input type="checkbox" x-model="st.completed"></td>
-								<td><input type="number" x-model="st.sort_order" min="0" class="input-width-70"></td>
-								<td><button @click.prevent="remove(idx)" class="outline contrast small">X</button></td>
-							</tr>
-						</template>
-					</tbody>
-				</table>
-				<button @click.prevent="add()" class="outline">+ Add Subtask</button>
-				<input type="hidden" name="subtasks" :value="json">
-			</fieldset>
-			<div class="entity-form-actions">
-				<button type="submit">Save</button>
-				if p.PendingNextOccurrence {
-					<button type="submit" class="outline" formaction={ templ.URL(fmt.Sprintf("/jobs/%d/cancel-next-occurrence", p.Job.ID)) } formmethod="post" formnovalidate>Cancel</button>
+				if len(p.Job.Assignments) <= 1 {
+					<label>Назначенный мастер
+						<select name="technician_id">
+							<option value="0">Не назначен</option>
+							if atmoJobExistingAssignmentMissing(p.Job.Assignments, p.Users) {
+								<option value={ fmt.Sprintf("%d", atmoJobAssignmentID(p.Job.Assignments)) } selected>{ atmoJobTechnicians(p.Job.Assignments) } (неактивен)</option>
+							}
+							for _, u := range p.Users {
+								<option value={ fmt.Sprintf("%d", u.Value) } selected?={ atmoJobAssignmentID(p.Job.Assignments) == u.Value }>{ u.Label }</option>
+							}
+						</select>
+					</label>
 				} else {
-					<a href="/jobs" role="button" class="outline">Cancel</a>
+					<label>Назначенные мастера<input value={ atmoJobTechnicians(p.Job.Assignments) } readonly/><small>Существующие назначения сохраняются без изменений.</small></label>
+				}
+			</div>
+			<label>Стоимость, ₽
+				if p.Job.ID == 0 || p.Job.CostEditable {
+					<input type="text" inputmode="decimal" name="simple_cost" value={ JobCost(p.Job.LineItems) } pattern="[0-9]+([.,][0-9]{1,2})?" placeholder="0.00"/>
+				} else {
+					<input value={ JobCost(p.Job.LineItems) } readonly/>
+					<small>Стоимость рассчитана по существующим позициям. Упрощённая форма не изменяет состав заказа.</small>
+				}
+				if p.Errors["simple_cost"] != "" {
+					<small class="error-msg">{ p.Errors["simple_cost"] }</small>
+				}
+			</label>
+			<label>Комментарий к заказу<textarea name="tech_notes" rows="3">{ p.Job.TechNotes }</textarea></label>
+			if len(p.Job.LineItems) > 0 {
+				<details><summary>Состав и стоимость заказа</summary>@AtmoJobLineItems(p.Job.LineItems)</details>
+			}
+			if p.Job.ID > 0 {
+				<small>Проекты, оборудование, повторения, визиты, подзадачи и дополнительные поля сохраняются без изменений.</small>
+			}
+			<div class="entity-form-actions">
+				<button type="submit">Сохранить заказ</button>
+				if p.PendingNextOccurrence {
+					<button type="submit" class="outline" formaction={ templ.URL(fmt.Sprintf("/jobs/%d/cancel-next-occurrence", p.Job.ID)) } formmethod="post" formnovalidate>Отмена</button>
+				} else {
+					<a href="/jobs" role="button" class="outline">Отмена</a>
 				}
 			</div>
 		</form>
+		@JobQuickCreateDialogs(p)
 		@templ.Raw(`<script>
-			const jobCustomer = document.getElementById('job-customer-select');
-			const jobProjectSelect = document.getElementById('job-project-select');
-			const contactSelect = document.getElementById('contact-select');
-			const jobLocationSelect = document.getElementById('job-location-select');
-			const jobAssetSelect = document.getElementById('job-asset-select');
-			function selectedJobCustomerID() { return jobCustomer ? jobCustomer.value : ''; }
-			function csrfToken() {
-				const token = document.querySelector('input[name="csrf_token"]');
-				return token ? token.value : '';
+		(() => {
+			const form = document.getElementById('atmo-job-form');
+			if (!form) return;
+			const customer = form.querySelector('#job-customer-select');
+			const location = form.querySelector('#job-location-select');
+			const contact = form.querySelector('#contact-select');
+			let customers = []; try { customers = JSON.parse(form.dataset.customers || '[]'); } catch (_) {}
+			function preview() {
+				const info = customers.find(c => String(c.id) === customer.value) || {};
+				form.querySelector('#job-customer-phone').value = info.phone || '';
+				form.querySelector('#job-address-preview').textContent = location.value !== '0' ? location.options[location.selectedIndex]?.textContent || '' : info.address || 'Адрес не указан';
 			}
-			function refreshOptions(select, emptyHTML, url, selectedID) {
-				if (!select) return Promise.resolve();
-				const requestID = String((Number(select.dataset.refreshRequest || '0') || 0) + 1);
-				select.dataset.refreshRequest = requestID;
-				if (!url) { select.innerHTML = emptyHTML; return Promise.resolve(); }
-				select.dataset.selected = selectedID || 0;
-				return fetch(url + '?selected=' + (selectedID || 0))
-					.then(r => r.text())
-					.then(html => {
+				async function load(select, kind) {
+					const customerID = customer.value;
+					const requestID = String((Number(select.dataset.refreshRequest || '0') || 0) + 1);
+					select.dataset.refreshRequest = requestID;
+					select.innerHTML = kind === 'locations' ? '<option value="0">Основной адрес клиента</option>' : '<option value="0">Клиент</option>';
+					if (!customerID) return;
+					try {
+					const response = await fetch('/customers/' + customerID + '/' + kind + '/options');
+						if (!response.ok) throw new Error();
+						const html = await response.text();
+						if (customer.value !== customerID) return;
 						if (select.dataset.refreshRequest !== requestID) return;
 						select.innerHTML = html;
-						select.value = String(selectedID || 0);
-					});
-			}
-			function selectInlineOption(select, created) {
-				if (!select || !created || !created.id) return;
-				const value = String(created.id);
-				if (![...select.options].some(option => option.value === value)) {
-					const option = document.createElement('option');
-					option.value = value;
-					option.textContent = created.label || value;
-					select.appendChild(option);
+						select.options[0].textContent = kind === 'locations' ? 'Основной адрес клиента' : 'Клиент';
+						preview();
+					} catch (_) { if (customer.value === customerID && select.dataset.refreshRequest === requestID) form.querySelector('#job-address-preview').textContent = 'Не удалось загрузить данные клиента. Обновите страницу.'; }
 				}
-				select.dataset.selected = value;
-				select.value = value;
-			}
-			function loadJobProjects(customerID, selectedID) {
-				return refreshOptions(jobProjectSelect, '<option value="0">No project</option>', customerID ? '/customers/' + customerID + '/projects/options' : '', selectedID ?? (jobProjectSelect ? jobProjectSelect.dataset.selected : 0));
-			}
-			function loadContacts(customerID) {
-				return refreshOptions(contactSelect, '<option value="0">No contact</option>', customerID ? '/customers/' + customerID + '/contacts/options' : '', contactSelect ? contactSelect.dataset.selected : 0);
-			}
-			function loadJobLocations(customerID, selectedID) {
-				return refreshOptions(jobLocationSelect, '<option value="0">No location</option>', customerID ? '/customers/' + customerID + '/locations/options' : '', selectedID ?? (jobLocationSelect ? jobLocationSelect.dataset.selected : 0));
-			}
-			function loadJobAssets(customerID, selectedID) {
-				return refreshOptions(jobAssetSelect, '<option value="0">No asset</option>', customerID ? '/customers/' + customerID + '/assets/options' : '', selectedID ?? (jobAssetSelect ? jobAssetSelect.dataset.selected : 0));
-			}
-			function loadModalLocations(selectID, selectedID) {
-				const select = document.getElementById(selectID);
-				const customerID = selectedJobCustomerID();
-				return refreshOptions(select, '<option value="0">No location</option>', customerID ? '/customers/' + customerID + '/locations/options' : '', selectedID || 0);
-			}
-			function setJobModalError(type, message) {
-				const el = document.getElementById('job-' + type + '-error');
-				if (!el) return;
-				el.textContent = message || '';
-				el.hidden = !message;
-			}
-			function openJobCreateModal(type) {
-				const dialog = document.getElementById('job-' + type + '-dialog');
-				if (!dialog) return;
-				setJobModalError(type, '');
-				if (!selectedJobCustomerID()) setJobModalError(type, 'Select a customer before creating a ' + type + '.');
-				if (type === 'asset') loadModalLocations('job-asset-location-id', jobLocationSelect ? jobLocationSelect.value : 0);
-				if (type === 'project') loadModalLocations('job-project-location-id', jobLocationSelect ? jobLocationSelect.value : 0);
-				if (!dialog.open) dialog.showModal();
-			}
-			function closeJobCreateModal(type) {
-				const dialog = document.getElementById('job-' + type + '-dialog');
-				if (dialog && dialog.open) dialog.close();
-			}
-			function resetJobModalFields(prefix) {
-				const dialog = document.getElementById('job-' + prefix + '-dialog');
-				if (!dialog) return;
-				dialog.querySelectorAll('[id^="job-' + prefix + '-"]').forEach(el => {
-					if (el.id.endsWith('-error') || el.id.endsWith('-button') || el.tagName === 'DIALOG') return;
-					if (el.type === 'checkbox') el.checked = false;
-					else if (el.tagName === 'SELECT') el.value = '0';
-					else if (el.id === 'job-project-completion-percentage') el.value = '0';
-					else el.value = '';
-				});
-			}
-			function postInline(url, fields) {
-				const body = new URLSearchParams();
-				fields.forEach(([name, value]) => body.set(name, value || ''));
-				return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': csrfToken() }, body })
-					.then(async r => {
-						if (!r.ok) throw new Error((await r.text()) || 'Unable to create record.');
-						return r.json();
-					});
-			}
-			async function createJobLocation() {
-				const customerID = selectedJobCustomerID();
-				if (!customerID) { setJobModalError('location', 'Select a customer before creating a location.'); return; }
+				customer.addEventListener('change', () => { customer.dataset.refreshVersion = String(Number(customer.dataset.refreshVersion || '0') + 1); preview(); load(location, 'locations'); load(contact, 'contacts'); });
+				location.addEventListener('change', preview);
+				if (customers.length) preview();
+				window.openJobCreateModal = () => {
+					const error = document.getElementById('job-location-error'); error.hidden = !!customer.value;
+					 error.textContent = customer.value ? '' : 'Сначала выберите клиента';
+					const dialog = document.getElementById('job-location-dialog');
+					dialog.querySelectorAll('[data-field]').forEach(input => { input.value = ''; });
+					dialog.showModal();
+				};
+				window.closeJobCreateModal = () => document.getElementById('job-location-dialog').close();
+				window.createJobLocation = async () => {
+				const error = document.getElementById('job-location-error');
+				if (!customer.value) {
+					error.textContent = 'Сначала выберите клиента'; error.hidden = false; return;
+					}
+					const customerID = customer.value;
+					const customerVersion = customer.dataset.refreshVersion || '0';
+					const dialog = document.getElementById('job-location-dialog');
+					const body = new URLSearchParams();
+					dialog.querySelectorAll('[data-field]').forEach(input => body.set(input.dataset.field, input.value));
+				body.set('title', body.get('address_1') || 'Адрес выезда');
 				try {
-					const created = await postInline('/customers/' + customerID + '/locations/inline', [
-						['title', document.getElementById('job-location-title').value],
-						['address_1', document.getElementById('job-location-address-1').value],
-						['address_2', document.getElementById('job-location-address-2').value],
-						['city', document.getElementById('job-location-city').value],
-						['state', document.getElementById('job-location-state').value],
-						['zip_code', document.getElementById('job-location-zip-code').value],
-						['notes', document.getElementById('job-location-notes').value],
-						['is_primary', document.getElementById('job-location-is-primary').checked ? 'true' : 'false'],
-					]);
-					await loadJobLocations(customerID, created.id);
-					selectInlineOption(jobLocationSelect, created);
-					await loadModalLocations('job-project-location-id', created.id);
-					await loadModalLocations('job-asset-location-id', created.id);
-					resetJobModalFields('location');
-					closeJobCreateModal('location');
-				} catch (err) { setJobModalError('location', err.message); }
-			}
-			async function createJobContact() {
-				const customerID = selectedJobCustomerID();
-				if (!customerID) { setJobModalError('contact', 'Select a customer before creating a contact.'); return; }
-				try {
-					const created = await postInline('/customers/' + customerID + '/contacts/inline', [
-						['first_name', document.getElementById('job-contact-first-name').value],
-						['last_name', document.getElementById('job-contact-last-name').value],
-						['email', document.getElementById('job-contact-email').value],
-						['phone', document.getElementById('job-contact-phone').value],
-						['notes', document.getElementById('job-contact-notes').value],
-					]);
-					await loadContacts(customerID);
-					selectInlineOption(contactSelect, created);
-					resetJobModalFields('contact');
-					closeJobCreateModal('contact');
-				} catch (err) { setJobModalError('contact', err.message); }
-			}
-			async function createJobAsset() {
-				const customerID = selectedJobCustomerID();
-				if (!customerID) { setJobModalError('asset', 'Select a customer before creating an asset.'); return; }
-				try {
-					const created = await postInline('/assets/inline', [
-						['customer_id', customerID],
-						['name', document.getElementById('job-asset-name').value],
-						['asset_type_id', document.getElementById('job-asset-type-id').value],
-						['asset_status_id', document.getElementById('job-asset-status-id').value],
-						['location_id', document.getElementById('job-asset-location-id').value],
-						['manufacturer', document.getElementById('job-asset-manufacturer').value],
-						['model', document.getElementById('job-asset-model').value],
-						['serial_number', document.getElementById('job-asset-serial-number').value],
-						['installed_at', document.getElementById('job-asset-installed-at').value],
-						['warranty_expires', document.getElementById('job-asset-warranty-expires').value],
-						['notes', document.getElementById('job-asset-notes').value],
-					]);
-					await loadJobAssets(customerID, created.id);
-					selectInlineOption(jobAssetSelect, created);
-					resetJobModalFields('asset');
-					closeJobCreateModal('asset');
-				} catch (err) { setJobModalError('asset', err.message); }
-			}
-			async function createJobProject() {
-				const customerID = selectedJobCustomerID();
-				if (!customerID) { setJobModalError('project', 'Select a customer before creating a project.'); return; }
-				try {
-					const created = await postInline('/projects/inline', [
-						['customer_id', customerID],
-						['name', document.getElementById('job-project-name').value],
-						['description', document.getElementById('job-project-description').value],
-						['status_id', document.getElementById('job-project-status-id').value],
-						['location_id', document.getElementById('job-project-location-id').value],
-						['completion_percentage', document.getElementById('job-project-completion-percentage').value],
-						['start_time', document.getElementById('job-project-start-time').value],
-						['end_time', document.getElementById('job-project-end-time').value],
-						['notes', document.getElementById('job-project-notes').value],
-					]);
-					await loadJobProjects(customerID, created.id);
-					selectInlineOption(jobProjectSelect, created);
-					resetJobModalFields('project');
-					closeJobCreateModal('project');
-				} catch (err) { setJobModalError('project', err.message); }
-			}
-			if (jobCustomer) {
-				jobCustomer.addEventListener('change', function() {
-					if (jobProjectSelect) jobProjectSelect.dataset.selected = 0;
-					if (contactSelect) contactSelect.dataset.selected = 0;
-					if (jobLocationSelect) jobLocationSelect.dataset.selected = 0;
-					if (jobAssetSelect) jobAssetSelect.dataset.selected = 0;
-					loadJobProjects(this.value, 0);
-					loadContacts(this.value);
-					loadJobLocations(this.value, 0);
-					loadJobAssets(this.value, 0);
-				});
-				if (jobCustomer.value) {
-					if (jobProjectSelect && jobProjectSelect.options.length <= 1) loadJobProjects(jobCustomer.value);
-					if (contactSelect) loadContacts(jobCustomer.value);
-					if (jobLocationSelect && jobLocationSelect.options.length <= 1) loadJobLocations(jobCustomer.value);
-					if (jobAssetSelect && jobAssetSelect.options.length <= 1) loadJobAssets(jobCustomer.value);
-				}
-			}
-			const startEl = document.querySelector('[name=start_time]');
-			const endEl = document.querySelector('[name=end_time]');
-			const pad = n => String(n).padStart(2, '0');
-			if (startEl && endEl) {
-				startEl.addEventListener('change', function() {
-					if (!this.value) return;
-					const st = new Date(this.value);
-					st.setHours(st.getHours()+1);
-					endEl.value = st.getFullYear() + '-' + pad(st.getMonth()+1) + '-' + pad(st.getDate()) + 'T' + pad(st.getHours()) + ':' + pad(st.getMinutes());
-				});
-			}
-			function registerJobEditors() {
-				Alpine.data('visitsEditor', () => ({
-					items: [],
-					init() { try { this.items = JSON.parse(this.$el.dataset.existing || '[]'); } catch(e) {} },
-					add() { this.items.push({date:'',start_time:'',end_time:'',notes:''}); },
-					remove(idx) { this.items.splice(idx, 1); },
-					get json() { return JSON.stringify(this.items); },
-				}));
-				Alpine.data('assignmentsEditor', () => ({
-					items: [],
-					init() { try { this.items = JSON.parse(this.$el.dataset.existing || '[]'); } catch(e) {} },
-					add() { this.items.push({user_id:0,name:'',role:''}); },
-					remove(idx) { this.items.splice(idx, 1); },
-					get json() { return JSON.stringify(this.items); },
-				}));
-				Alpine.data('subtasksEditor', () => ({
-					items: [],
-					init() { try { this.items = JSON.parse(this.$el.dataset.existing || '[]'); } catch(e) {} },
-					add() { this.items.push({title:'',completed:false,sort_order:this.items.length+1}); },
-					remove(idx) { this.items.splice(idx, 1); },
-					get json() { return JSON.stringify(this.items); },
-				}));
-			}
-			if (window.Alpine) { registerJobEditors(); } else { document.addEventListener('alpine:init', registerJobEditors); }
+					const response = await fetch('/customers/' + customerID + '/locations/inline', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRF-Token':form.querySelector('[name=csrf_token]').value},body});
+						if (!response.ok) throw new Error('Не удалось сохранить адрес. Проверьте данные.');
+						const created = await response.json();
+						if (customer.value !== customerID) throw new Error('Клиент изменился. Выберите адрес повторно.');
+						if ((customer.dataset.refreshVersion || '0') !== customerVersion) throw new Error('Клиент изменился. Выберите адрес повторно.');
+						location.dataset.refreshRequest = String(Number(location.dataset.refreshRequest || '0') + 1);
+						const option = new Option(['address_1','address_2','city','state','zip_code'].map(key => body.get(key)).filter(Boolean).join(', '), String(created.id), true, true);
+						location.add(option); preview(); dialog.close();
+					} catch (err) { error.textContent = err.message; error.hidden = false; }
+			};
+		})();
 		</script>`)
-		@JobQuickCreateDialogs(p)
 	}
 }
 
 templ JobQuickCreateDialogs(p JobFormPageData) {
-	<dialog class="item-create-dialog" id="job-project-dialog" onclick="if (event.target === this) closeJobCreateModal('project')">
+	<dialog class="item-create-dialog" id="job-location-dialog">
 		<article class="item-create-dialog-card">
-			<header class="item-create-dialog-header">
-				<strong>Create Project</strong>
-				<button type="button" class="outline small" onclick="closeJobCreateModal('project')">Close</button>
-			</header>
-			<div class="item-create-dialog-body">
-				<small class="error-msg" id="job-project-error" hidden></small>
-				<label>Name <small class="required-marker">*</small><input type="text" id="job-project-name" required/></label>
-				<label>Description <input type="text" id="job-project-description"/></label>
-				<div class="grid">
-					<label>Status
-						<select id="job-project-status-id">
-							<option value="0">No Status</option>
-							for _, s := range p.ProjectStatuses {
-								<option value={ fmt.Sprintf("%d", s.Value) }>{ s.Label }</option>
-							}
-						</select>
-					</label>
-					<label>Location
-						<select id="job-project-location-id">
-							<option value="0">No location</option>
-						</select>
-					</label>
-				</div>
-				<label>Completion (%) <input type="number" id="job-project-completion-percentage" value="0" min="0" max="100" step="1"/></label>
-				<div class="grid">
-					<label>Start Date <input type="date" id="job-project-start-time"/></label>
-					<label>End Date <input type="date" id="job-project-end-time"/></label>
-				</div>
-				<label>Notes <textarea id="job-project-notes" rows="3"></textarea></label>
-			</div>
-			<footer class="item-create-dialog-actions">
-				<button type="button" id="job-project-create-button" onclick="createJobProject()">Create Project</button>
-				<button type="button" class="outline" onclick="closeJobCreateModal('project')">Cancel</button>
-			</footer>
-		</article>
-	</dialog>
-	<dialog class="item-create-dialog" id="job-location-dialog" onclick="if (event.target === this) closeJobCreateModal('location')">
-		<article class="item-create-dialog-card">
-			<header class="item-create-dialog-header">
-				<strong>Create Location</strong>
-				<button type="button" class="outline small" onclick="closeJobCreateModal('location')">Close</button>
-			</header>
-			<div class="item-create-dialog-body">
-				<small class="error-msg" id="job-location-error" hidden></small>
-				<label>Title <small class="required-marker">*</small><input type="text" id="job-location-title" required/></label>
-				<div class="grid">
-					<label>Address 1 <input type="text" id="job-location-address-1"/></label>
-					<label>Address 2 <input type="text" id="job-location-address-2"/></label>
-				</div>
-				<div class="grid form-grid-address">
-					<label>City <input type="text" id="job-location-city"/></label>
-					<label>State <input type="text" id="job-location-state"/></label>
-					<label>ZIP <input type="text" id="job-location-zip-code"/></label>
-				</div>
-				<label>Notes <input type="text" id="job-location-notes"/></label>
-				<label><input type="checkbox" id="job-location-is-primary"/> Primary</label>
-			</div>
-			<footer class="item-create-dialog-actions">
-				<button type="button" id="job-location-create-button" onclick="createJobLocation()">Create Location</button>
-				<button type="button" class="outline" onclick="closeJobCreateModal('location')">Cancel</button>
-			</footer>
-		</article>
-	</dialog>
-	<dialog class="item-create-dialog" id="job-asset-dialog" onclick="if (event.target === this) closeJobCreateModal('asset')">
-		<article class="item-create-dialog-card">
-			<header class="item-create-dialog-header">
-				<strong>Create Asset</strong>
-				<button type="button" class="outline small" onclick="closeJobCreateModal('asset')">Close</button>
-			</header>
-			<div class="item-create-dialog-body">
-				<small class="error-msg" id="job-asset-error" hidden></small>
-				<label>Name <small class="required-marker">*</small><input type="text" id="job-asset-name" required/></label>
-				<div class="grid">
-					<label>Asset Type <small class="required-marker">*</small>
-						<select id="job-asset-type-id" required>
-							<option value="0">Select asset type...</option>
-							for _, t := range p.AssetTypes {
-								<option value={ fmt.Sprintf("%d", t.Value) }>{ t.Label }</option>
-							}
-						</select>
-					</label>
-					<label>Status
-						<select id="job-asset-status-id">
-							<option value="0">No Status</option>
-							for _, s := range p.AssetStatuses {
-								<option value={ fmt.Sprintf("%d", s.Value) }>{ s.Label }</option>
-							}
-						</select>
-					</label>
-				</div>
-				<label>Location
-					<select id="job-asset-location-id">
-						<option value="0">No location</option>
-					</select>
-				</label>
-				<div class="grid">
-					<label>Manufacturer <input type="text" id="job-asset-manufacturer"/></label>
-					<label>Model <input type="text" id="job-asset-model"/></label>
-				</div>
-				<label>Serial Number <input type="text" id="job-asset-serial-number"/></label>
-				<div class="grid">
-					<label>Installed At <input type="date" id="job-asset-installed-at"/></label>
-					<label>Warranty Expires <input type="date" id="job-asset-warranty-expires"/></label>
-				</div>
-				<label>Notes <textarea id="job-asset-notes" rows="3"></textarea></label>
-			</div>
-			<footer class="item-create-dialog-actions">
-				<button type="button" id="job-asset-create-button" onclick="createJobAsset()">Create Asset</button>
-				<button type="button" class="outline" onclick="closeJobCreateModal('asset')">Cancel</button>
-			</footer>
-		</article>
-	</dialog>
-	<dialog class="item-create-dialog" id="job-contact-dialog" onclick="if (event.target === this) closeJobCreateModal('contact')">
-		<article class="item-create-dialog-card">
-			<header class="item-create-dialog-header">
-				<strong>Create Contact</strong>
-				<button type="button" class="outline small" onclick="closeJobCreateModal('contact')">Close</button>
-			</header>
-			<div class="item-create-dialog-body">
-				<small class="error-msg" id="job-contact-error" hidden></small>
-				<div class="grid">
-					<label>First <small class="required-marker">*</small><input type="text" id="job-contact-first-name" required/></label>
-					<label>Last <input type="text" id="job-contact-last-name"/></label>
-				</div>
-				<div class="grid">
-					<label>Email <input type="email" id="job-contact-email"/></label>
-					<label>Phone <input type="tel" id="job-contact-phone"/></label>
-				</div>
-				<label>Notes <input type="text" id="job-contact-notes"/></label>
-			</div>
-			<footer class="item-create-dialog-actions">
-				<button type="button" id="job-contact-create-button" onclick="createJobContact()">Create Contact</button>
-				<button type="button" class="outline" onclick="closeJobCreateModal('contact')">Cancel</button>
-			</footer>
+			<header><strong>Адрес выезда</strong></header>
+			<small class="error-msg" id="job-location-error" hidden></small>
+			<label>Улица, дом<input type="text" data-field="address_1"/></label>
+			<label>Квартира, подъезд, этаж<input type="text" data-field="address_2"/></label>
+			<div class="grid"><label>Город<input type="text" data-field="city"/></label><label>Регион<input type="text" data-field="state"/></label></div>
+			<label>Индекс<input type="text" data-field="zip_code"/></label>
+			<footer><button type="button" onclick="createJobLocation()">Сохранить адрес</button><button type="button" class="outline" onclick="closeJobCreateModal()">Отмена</button></footer>
 		</article>
 	</dialog>
 }
 
 templ AssetOptions(options []SelectOption, selectedID int64) {
-	<option value="0">No asset</option>
+	<option value="0">Без оборудования</option>
 	for _, o := range options {
 		<option value={ fmt.Sprintf("%d", o.Value) } selected?={ selectedID == o.Value }>{ o.Label }</option>
 	}

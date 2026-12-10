@@ -1,9 +1,9 @@
 package templates
 
 templ ActivityIndex(p ActivityPageData) {
-	@Layout("Activity") {
+	@Layout("История действий") {
 		if len(p.Entries) == 0 {
-			<p>No activity recorded yet.</p>
+			<p>История действий пока пуста.</p>
 		} else {
 			<div class="activity-list activity-list-compact">
 				for _, e := range p.Entries {
@@ -13,36 +13,36 @@ templ ActivityIndex(p ActivityPageData) {
 							<span class="activity-text activity-text-compact">
 								<strong>{ e.ActorName }</strong>
 								{" "}
-								<span class={ activityActionClass(e.Action) }>{ activityVerb(e.Action) }</span>
+								<span class={ activityActionClass(e.Action) }>{ atmoLabel(activityVerb(e.Action)) }</span>
 								{" "}
 								if e.Action == "tag_attached" {
-									{ "tag " }
+									{ "метку " }
 									<strong>{ e.Metadata.TagName }</strong>
-									{ " to " }
+									{ " к " }
 								} else if e.Action == "tag_detached" {
-									{ "tag " }
+									{ "метку " }
 									<strong>{ e.Metadata.TagName }</strong>
-									{ " from " }
+									{ " из " }
 								} else if e.Action == "file_uploaded" {
-									{ "file " }
+									{ "файл " }
 									<strong>{ e.Metadata.FileName }</strong>
-									{ " to " }
+									{ " к " }
 								} else if e.Action == "file_deleted" {
-									{ "file " }
+									{ "файл " }
 									<strong>{ e.Metadata.FileName }</strong>
-									{ " from " }
+									{ " из " }
 								} else if e.Action == "status_changed" {
-									{ "status from " }
+									{ "статус с " }
 									<em>{ e.Metadata.OldStatus }</em>
-									{ " to " }
+									{ " к " }
 									<em>{ e.Metadata.NewStatus }</em>
-									{ " on " }
+									{ " у " }
 								} else if e.Action == "payment_recorded" {
-									{ "payment of $" + e.Metadata.Amount + " to " }
+									{ "платёж $" + e.Metadata.Amount + " к " }
 								} else if e.Action == "payment_deleted" {
-									{ "payment of $" + e.Metadata.Amount + " from " }
+									{ "платёж $" + e.Metadata.Amount + " из " }
 								} else if e.Action == "comment_added" || e.Action == "comment_deleted" {
-									{ "a comment on " }
+									{ "комментарий к " }
 								} else if e.Action == "settings_updated" && e.Metadata.Changed != "" {
 									{ "(" + e.Metadata.Changed + ") of " }
 								}
@@ -55,7 +55,7 @@ templ ActivityIndex(p ActivityPageData) {
 								}
 								{" "}
 								if e.TargetType != "" {
-									<span class="shared-widget-muted">({ e.TargetType })</span>
+									<span class="shared-widget-muted">({ atmoLabel(e.TargetType) })</span>
 								}
 							</span>
 							@BackupActivityPreview(e)
@@ -63,7 +63,7 @@ templ ActivityIndex(p ActivityPageData) {
 								<p class="activity-preview activity-preview-compact">{ TruncateText(e.Metadata.CommentPreview, 100) }</p>
 							}
 							if ScheduleActivityDetail(e.Metadata) != "" && (e.Action == "scheduled" || e.Action == "rescheduled" || e.Action == "dispatched") {
-								<p class="activity-preview activity-preview-compact">{ ScheduleActivityDetail(e.Metadata) }</p>
+								<p class="activity-preview activity-preview-compact">{ atmoScheduleActivityDetail(e.Metadata) }</p>
 							}
 						</div>
 						<small class="activity-time activity-time-compact">{ e.CreatedAt }</small>
@@ -71,12 +71,12 @@ templ ActivityIndex(p ActivityPageData) {
 				}
 			</div>
 			if p.NewerURL != "" || p.OlderURL != "" {
-				<nav class="pagination-nav" aria-label="Activity pages">
+				<nav class="pagination-nav" aria-label="Страницы истории действий">
 					if p.NewerURL != "" {
-						<a href={ templ.URL(p.NewerURL) } role="button" class="outline">Newer</a>
+						<a href={ templ.URL(p.NewerURL) } role="button" class="outline">Более новые</a>
 					}
 					if p.OlderURL != "" {
-						<a href={ templ.URL(p.OlderURL) } role="button" class="outline">Older</a>
+						<a href={ templ.URL(p.OlderURL) } role="button" class="outline">Более старые</a>
 					}
 				</nav>
 			}

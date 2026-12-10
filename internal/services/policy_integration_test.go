@@ -25,54 +25,55 @@ func TestPolicyServiceAssignmentAccessIntegration(t *testing.T) {
 	ctx := context.Background()
 	policy := NewPolicyService(client, objectref.NewEntDirectory(client))
 	now := time.Now()
+	companyID := int64(7)
 
-	tech := client.User.Create().
+	tech := client.User.Create().SetCompanyID(companyID).
 		SetEmail("tech@example.test").
 		SetPasswordHash("hash").
-		SetName("Tech").
+		SetName("Tech").SetIsActive(true).
 		SetRole("tech").
 		SaveX(ctx)
-	dispatcher := client.User.Create().
+	dispatcher := client.User.Create().SetCompanyID(companyID).
 		SetEmail("dispatcher@example.test").
 		SetPasswordHash("hash").
-		SetName("Dispatcher").
+		SetName("Dispatcher").SetIsActive(true).
 		SetRole("dispatcher").
 		SaveX(ctx)
 
-	activeCustomer := client.Customer.Create().SetDisplayName("Active Customer").SaveX(ctx)
-	archivedCustomer := client.Customer.Create().SetDisplayName("Archived Customer").SetDeletedAt(now).SaveX(ctx)
-	directCustomer := client.Customer.Create().SetDisplayName("Direct Customer").SetAssignedTo(tech.ID).SaveX(ctx)
-	archivedDirectCustomer := client.Customer.Create().SetDisplayName("Archived Direct Customer").SetAssignedTo(tech.ID).SetDeletedAt(now).SaveX(ctx)
+	activeCustomer := client.Customer.Create().SetCompanyID(companyID).SetDisplayName("Active Customer").SaveX(ctx)
+	archivedCustomer := client.Customer.Create().SetCompanyID(companyID).SetDisplayName("Archived Customer").SetDeletedAt(now).SaveX(ctx)
+	directCustomer := client.Customer.Create().SetCompanyID(companyID).SetDisplayName("Direct Customer").SetAssignedTo(tech.ID).SaveX(ctx)
+	archivedDirectCustomer := client.Customer.Create().SetCompanyID(companyID).SetDisplayName("Archived Direct Customer").SetAssignedTo(tech.ID).SetDeletedAt(now).SaveX(ctx)
 
 	assetType := client.AssetType.Create().SetName("Equipment").SaveX(ctx)
-	activeProject := client.Project.Create().SetCustomerID(activeCustomer.ID).SetName("Active Project").SaveX(ctx)
-	archivedProject := client.Project.Create().SetCustomerID(activeCustomer.ID).SetName("Archived Project").SetDeletedAt(now).SaveX(ctx)
-	activeAsset := client.Asset.Create().SetCustomerID(activeCustomer.ID).SetAssetTypeID(assetType.ID).SetName("Active Asset").SaveX(ctx)
-	archivedAsset := client.Asset.Create().SetCustomerID(activeCustomer.ID).SetAssetTypeID(assetType.ID).SetName("Archived Asset").SetDeletedAt(now).SaveX(ctx)
+	activeProject := client.Project.Create().SetCompanyID(companyID).SetCustomerID(activeCustomer.ID).SetName("Active Project").SaveX(ctx)
+	archivedProject := client.Project.Create().SetCompanyID(companyID).SetCustomerID(activeCustomer.ID).SetName("Archived Project").SetDeletedAt(now).SaveX(ctx)
+	activeAsset := client.Asset.Create().SetCompanyID(companyID).SetCustomerID(activeCustomer.ID).SetAssetTypeID(assetType.ID).SetName("Active Asset").SaveX(ctx)
+	archivedAsset := client.Asset.Create().SetCompanyID(companyID).SetCustomerID(activeCustomer.ID).SetAssetTypeID(assetType.ID).SetName("Archived Asset").SetDeletedAt(now).SaveX(ctx)
 
-	activeJob := client.Job.Create().
+	activeJob := client.Job.Create().SetCompanyID(companyID).
 		SetCustomerID(activeCustomer.ID).
 		SetProjectID(activeProject.ID).
 		SetAssetID(activeAsset.ID).
 		SetJobType("Active Job").
 		SaveX(ctx)
-	archivedJob := client.Job.Create().
+	archivedJob := client.Job.Create().SetCompanyID(companyID).
 		SetCustomerID(activeCustomer.ID).
 		SetProjectID(activeProject.ID).
 		SetAssetID(activeAsset.ID).
 		SetJobType("Archived Job").
 		SetDeletedAt(now).
 		SaveX(ctx)
-	archivedCustomerJob := client.Job.Create().
+	archivedCustomerJob := client.Job.Create().SetCompanyID(companyID).
 		SetCustomerID(archivedCustomer.ID).
 		SetJobType("Archived Customer Job").
 		SaveX(ctx)
-	archivedProjectJob := client.Job.Create().
+	archivedProjectJob := client.Job.Create().SetCompanyID(companyID).
 		SetCustomerID(activeCustomer.ID).
 		SetProjectID(archivedProject.ID).
 		SetJobType("Archived Project Job").
 		SaveX(ctx)
-	archivedAssetJob := client.Job.Create().
+	archivedAssetJob := client.Job.Create().SetCompanyID(companyID).
 		SetCustomerID(activeCustomer.ID).
 		SetAssetID(archivedAsset.ID).
 		SetJobType("Archived Asset Job").
@@ -89,13 +90,13 @@ func TestPolicyServiceAssignmentAccessIntegration(t *testing.T) {
 	}{
 		{name: "tech can read active assigned job", ref: objectref.New(objectref.TypeJob, activeJob.ID), want: true},
 		{name: "tech cannot read archived assigned job", ref: objectref.New(objectref.TypeJob, archivedJob.ID), want: false},
-		{name: "tech can read active linked customer", ref: objectref.New(objectref.TypeCustomer, activeCustomer.ID), want: true},
-		{name: "tech can read directly assigned active customer", ref: objectref.New(objectref.TypeCustomer, directCustomer.ID), want: true},
+		{name: "tech can read active linked customer", ref: objectref.New(objectref.TypeCustomer, activeCustomer.ID), want: false},
+		{name: "tech can read directly assigned active customer", ref: objectref.New(objectref.TypeCustomer, directCustomer.ID), want: false},
 		{name: "tech cannot read archived linked customer", ref: objectref.New(objectref.TypeCustomer, archivedCustomer.ID), want: false},
 		{name: "tech cannot read archived directly assigned customer", ref: objectref.New(objectref.TypeCustomer, archivedDirectCustomer.ID), want: false},
-		{name: "tech can read active linked project", ref: objectref.New(objectref.TypeProject, activeProject.ID), want: true},
+		{name: "tech can read active linked project", ref: objectref.New(objectref.TypeProject, activeProject.ID), want: false},
 		{name: "tech cannot read archived linked project", ref: objectref.New(objectref.TypeProject, archivedProject.ID), want: false},
-		{name: "tech can read active linked asset", ref: objectref.New(objectref.TypeAsset, activeAsset.ID), want: true},
+		{name: "tech can read active linked asset", ref: objectref.New(objectref.TypeAsset, activeAsset.ID), want: false},
 		{name: "tech cannot read archived linked asset", ref: objectref.New(objectref.TypeAsset, archivedAsset.ID), want: false},
 		{name: "tech cannot read estimates", ref: objectref.New(objectref.TypeEstimate, 1), want: false},
 		{name: "tech cannot read invoices", ref: objectref.New(objectref.TypeInvoice, 1), want: false},

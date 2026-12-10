@@ -353,7 +353,7 @@ func (h *ScheduleHandler) Month(w http.ResponseWriter, r *http.Request) {
 	jobs, _ := h.jobsByDateRange(r, start, end)
 
 	custMap := h.customerMapForJobs(r, jobs)
-	statuses, _ := h.statusSvc.ByObjectType(r.Context(), "job")
+	statuses := h.scheduleStatuses(r, "job")
 	calJobs := make([]templates.CalendarJob, len(jobs))
 	for i, j := range jobs {
 		calJobs[i] = calendarJob(r.Context(), j, custMap, statuses)
@@ -383,7 +383,7 @@ func (h *ScheduleHandler) Week(w http.ResponseWriter, r *http.Request) {
 
 	jobs, _ := h.jobsByDateRange(r, start, end)
 	custMap := h.customerMapForJobs(r, jobs)
-	statuses, _ := h.statusSvc.ByObjectType(r.Context(), "job")
+	statuses := h.scheduleStatuses(r, "job")
 	var days []templates.ScheduleDay
 	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
 		day := templates.ScheduleDay{
@@ -522,7 +522,7 @@ func (h *ScheduleHandler) Day(w http.ResponseWriter, r *http.Request) {
 
 	jobs, _ := h.jobsByDateRange(r, start, end)
 	custMap := h.customerMapForJobs(r, jobs)
-	statuses, _ := h.statusSvc.ByObjectType(r.Context(), "job")
+	statuses := h.scheduleStatuses(r, "job")
 	var calJobs []templates.CalendarJob
 	for _, j := range jobs {
 		cj := calendarJob(r.Context(), j, custMap, statuses)
@@ -548,7 +548,7 @@ func (h *ScheduleHandler) Day(w http.ResponseWriter, r *http.Request) {
 func (h *ScheduleHandler) jobsByDateRange(r *http.Request, start, end time.Time) ([]*ent.Job, error) {
 	u, _ := middleware.UserFromContext(r.Context())
 	if isAdminOrDispatcher(u) {
-		return h.jobSvc.ListByDateRange(r.Context(), start, end)
+		return h.jobSvc.ListByDateRangeForCompany(r.Context(), u.CompanyID, start, end)
 	}
 	if u == nil {
 		return nil, nil
@@ -559,7 +559,7 @@ func (h *ScheduleHandler) jobsByDateRange(r *http.Request, start, end time.Time)
 func (h *ScheduleHandler) unscheduledJobs(r *http.Request) ([]*ent.Job, error) {
 	u, _ := middleware.UserFromContext(r.Context())
 	if isAdminOrDispatcher(u) {
-		return h.jobSvc.ListUnscheduled(r.Context())
+		return h.jobSvc.ListUnscheduledForCompany(r.Context(), u.CompanyID)
 	}
 	if u == nil {
 		return nil, nil
@@ -568,7 +568,11 @@ func (h *ScheduleHandler) unscheduledJobs(r *http.Request) ([]*ent.Job, error) {
 }
 
 func (h *ScheduleHandler) scheduleTechs(r *http.Request) []templates.ScheduleTech {
-	users, _ := h.userSvc.ListAll(r.Context())
+	actor, _ := middleware.UserFromContext(r.Context())
+	if actor == nil {
+		return nil
+	}
+	users, _ := h.userSvc.ListActiveForCompany(r.Context(), actor.CompanyID)
 	techs := make([]templates.ScheduleTech, 0, len(users))
 	for _, u := range users {
 		if !u.IsActive {
@@ -733,7 +737,7 @@ func parsePeriod(r *http.Request, fallback string) string {
 
 func (h *ScheduleHandler) calendarJobs(r *http.Request, jobs []*ent.Job) []templates.CalendarJob {
 	custMap := h.customerMapForJobs(r, jobs)
-	statuses, _ := h.statusSvc.ByObjectType(r.Context(), "job")
+	statuses := h.scheduleStatuses(r, "job")
 	calJobs := make([]templates.CalendarJob, 0, len(jobs))
 	for _, j := range jobs {
 		calJobs = append(calJobs, calendarJob(r.Context(), j, custMap, statuses))
@@ -743,7 +747,7 @@ func (h *ScheduleHandler) calendarJobs(r *http.Request, jobs []*ent.Job) []templ
 
 func (h *ScheduleHandler) listWeekDays(r *http.Request, jobs []*ent.Job, start, end time.Time, loc *time.Location) []templates.ScheduleDay {
 	custMap := h.customerMapForJobs(r, jobs)
-	statuses, _ := h.statusSvc.ByObjectType(r.Context(), "job")
+	statuses := h.scheduleStatuses(r, "job")
 	locations := h.locationMapForJobs(r, jobs)
 
 	days := make([]templates.ScheduleDay, 0, 7)
@@ -815,8 +819,8 @@ func listWeekCalendarJob(ctx context.Context, j *ent.Job, custMap map[int64]stri
 
 func (h *ScheduleHandler) listDayJobs(r *http.Request, jobs []*ent.Job, loc *time.Location) []templates.CalendarJob {
 	custMap := h.customerMapForJobs(r, jobs)
-	statuses, _ := h.statusSvc.ByObjectType(r.Context(), "job")
-	invoiceStatuses, _ := h.statusSvc.ByObjectType(r.Context(), "invoice")
+	statuses := h.scheduleStatuses(r, "job")
+	invoiceStatuses := h.scheduleStatuses(r, "invoice")
 	locations := h.locationMapForJobs(r, jobs)
 	invoices := h.latestInvoiceMapForJobs(r, jobs)
 
@@ -850,6 +854,10 @@ func (h *ScheduleHandler) listDayJobs(r *http.Request, jobs []*ent.Job, loc *tim
 }
 
 func (h *ScheduleHandler) latestInvoiceMapForJobs(r *http.Request, jobs []*ent.Job) map[int64]*ent.Invoice {
+	actor, _ := middleware.UserFromContext(r.Context())
+	if actor == nil || actor.Role != "admin" {
+		return nil
+	}
 	jobIDs := make([]int64, 0, len(jobs))
 	for _, j := range jobs {
 		jobIDs = append(jobIDs, j.ID)
@@ -1159,4 +1167,13 @@ func buildMonthGrid(year int, month time.Month, jobs []templates.CalendarJob, lo
 func isToday(d time.Time, loc *time.Location) bool {
 	n := time.Now().In(loc)
 	return d.Year() == n.Year() && d.Month() == n.Month() && d.Day() == n.Day()
+}
+
+func (h *ScheduleHandler) scheduleStatuses(r *http.Request, typ string) []*ent.Status {
+	u, _ := middleware.UserFromContext(r.Context())
+	if u == nil {
+		return nil
+	}
+	statuses, _ := h.statusSvc.ByObjectTypeForCompany(r.Context(), u.CompanyID, typ)
+	return statuses
 }

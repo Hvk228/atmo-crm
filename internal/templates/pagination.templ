@@ -4,7 +4,7 @@ import "fmt"
 
 templ Pagination(p PaginationData) {
 	if p.TotalPages > 1 {
-		<nav aria-label="Pagination" class="pagination-nav">
+		<nav aria-label="Навигация по страницам" class="pagination-nav">
 			if p.CurrentPage > 1 {
 				<a href={ templ.URL(listURL(p.BaseURL, p.Query, p.CurrentPage-1)) }
 					role="button" class="outline"
@@ -14,9 +14,9 @@ templ Pagination(p PaginationData) {
 					hx-swap="outerHTML"
 					hx-push-url="true"
 					hx-indicator="this"
-				>Previous</a>
+				>Назад</a>
 			}
-			<small class="pagination-status">Page { fmt.Sprintf("%d", p.CurrentPage) } of { fmt.Sprintf("%d", p.TotalPages) }</small>
+			<small class="pagination-status">Страница { fmt.Sprintf("%d", p.CurrentPage) } из { fmt.Sprintf("%d", p.TotalPages) }</small>
 			if p.CurrentPage < p.TotalPages {
 				<a href={ templ.URL(listURL(p.BaseURL, p.Query, p.CurrentPage+1)) }
 					role="button" class="outline"
@@ -26,7 +26,7 @@ templ Pagination(p PaginationData) {
 					hx-swap="outerHTML"
 					hx-push-url="true"
 					hx-indicator="this"
-				>Next</a>
+				>Далее</a>
 			}
 		</nav>
 	}

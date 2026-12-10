@@ -2,14 +2,14 @@ package templates
 
 templ Layout(title string, children ...templ.Component) {
 	<!DOCTYPE html>
-		<html lang="en" class="no-js" data-theme={ themeFromCtx(ctx) } data-font-size={ fontSizeFromCtx(ctx) } data-static-version={ staticAssetVersion() }>
+		<html lang="ru" class="no-js" data-theme={ themeFromCtx(ctx) } data-font-size={ fontSizeFromCtx(ctx) } data-static-version={ staticAssetVersion() }>
 		<head>
 			<script>document.documentElement.classList.remove('no-js'); document.documentElement.classList.add('js');</script>
 			<meta charset="UTF-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<meta name="csrf-token" content={ csrfToken(ctx) }/>
 			<script>if (history.scrollRestoration) { history.scrollRestoration = 'manual'; }</script>
-			<title>{ title } - { companyBrandName(companyFromCtx(ctx)) }</title>
+			<title>{ atmoLabel(title) } — ATMO CRM</title>
 			<link rel="icon" type="image/png" sizes="32x32" href={ templ.URL(staticAsset("/static/img/favicon-32x32.png")) }/>
 			<link rel="icon" type="image/png" sizes="16x16" href={ templ.URL(staticAsset("/static/img/favicon-16x16.png")) }/>
 			<link rel="apple-touch-icon" sizes="180x180" href={ templ.URL(staticAsset("/static/img/apple-touch-icon.png")) }/>
@@ -86,7 +86,7 @@ templ Layout(title string, children ...templ.Component) {
 							var link = document.createElement('a');
 							link.href = el.dataset.url;
 							var strong = document.createElement('strong');
-							strong.textContent = el.dataset.title || 'Job';
+							strong.textContent = el.dataset.title || 'Заказ';
 							link.appendChild(strong);
 							popup.appendChild(link);
 							popup.appendChild(document.createElement('br'));
@@ -123,59 +123,52 @@ templ Layout(title string, children ...templ.Component) {
 			<aside class="sidebar" id="sidebar">
 				<div class="sidebar-brand">
 					<img src={ templ.URL(staticAsset("/static/img/gear.png")) } alt=""/>
-					<strong>{ companyBrandName(companyFromCtx(ctx)) }</strong>
+					<strong>ATMO CRM</strong>
 				</div>
-				<form class="sidebar-search" action="/search" method="get">
-					<input type="search" name="q" placeholder="Search..." required/>
-				</form>
 				<hr class="sidebar-divider"/>
-				<nav>
-					<a href="/" class={ templ.KV("active", isActivePath(ctx, "/")) }>Dashboard</a>
-					<a href="/schedule" class={ templ.KV("active", isActivePath(ctx, "/schedule")) }>Schedule</a>
-				if canManageOperational(ctx) {
-					<a href="/customers" class={ templ.KV("active", isActivePath(ctx, "/customers")) }>Customers</a>
-					<a href="/assets" class={ templ.KV("active", isActivePath(ctx, "/assets")) }>Assets</a>
-				}
-				<a href="/jobs" class={ templ.KV("active", isActivePath(ctx, "/jobs")) }>Jobs</a>
-				if canManageOperational(ctx) {
-					<a href="/projects" class={ templ.KV("active", isActivePath(ctx, "/projects")) }>Projects</a>
-				}
-					if canManageOperational(ctx) {
-						<a href="/estimates" class={ templ.KV("active", isActivePath(ctx, "/estimates")) }>Estimates</a>
-						<a href="/invoices" class={ templ.KV("active", isActivePath(ctx, "/invoices")) }>Invoices</a>
+				<nav aria-label="Основная навигация">
+					if getUser(ctx) != nil {
+						<a href="/jobs" class={ templ.KV("active", isActivePath(ctx, "/jobs")) }>Заказы</a>
+						if canManageOperational(ctx) {
+							<a href="/customers" class={ templ.KV("active", isActivePath(ctx, "/customers")) }>Клиенты</a>
+							<a href="/schedule" class={ templ.KV("active", isActivePath(ctx, "/schedule")) }>Расписание</a>
+						}
 					}
-				if canManageOperational(ctx) {
-					<a href="/items" class={ templ.KV("active", isActivePath(ctx, "/items")) }>Items</a>
-				}
-			<a href="/time-entries" class={ templ.KV("active", isActivePath(ctx, "/time-entries")) }>Timesheets</a>
-			if canManageOperational(ctx) {
-				<a href="/activity" class={ templ.KV("active", isActivePath(ctx, "/activity")) }>Activity</a>
-			}
-			</nav>
-			if getUser(ctx) != nil && getUser(ctx).Role == "admin" {
+				</nav>
+				if canAdmin(ctx) {
 					<hr class="sidebar-divider"/>
 					<details class="dropdown">
-						<summary>Administration</summary>
+						<summary>Разделы руководителя</summary>
 						<ul>
-							<li><a href="/settings">Settings</a></li>
-							<li><a href="/tags">Tags</a></li>
-							<li><a href="/settings/custom-fields">Custom Fields</a></li>
-							<li><a href="/settings/assets">Assets</a></li>
-							<li><a href="/users">Users</a></li>
+							<li><a href="/">Обзор и аналитика</a></li>
+							<li><a href="/invoices">Счета и оплаты</a></li>
+							<li><a href="/estimates">Сметы</a></li>
+							<li><a href="/projects">Проекты</a></li>
+							<li><a href="/assets">Оборудование</a></li>
+							<li><a href="/items">Номенклатура</a></li>
+							<li><a href="/timesheets">Учёт времени</a></li>
+							<li><a href="/activity">Журнал действий</a></li>
+						</ul>
+					</details>
+					<details class="dropdown">
+						<summary>Администрирование</summary>
+						<ul>
+							<li><a href="/users">Пользователи</a></li>
+							<li><a href="/settings">Настройки</a></li>
 						</ul>
 					</details>
 				}
-				<div class="sidebar-footer">FreeFSM { appVersion() }</div>
+				<div class="sidebar-footer">ATMO CRM { appVersion() }</div>
 			</aside>
 			<div class="sidebar-overlay" id="sidebar-overlay" onclick="document.getElementById('sidebar').classList.remove('open')"></div>
 			<div class="main-content">
 			<header class="page-header">
 			<div class="header-left">
-				<button class="hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Toggle menu">&#9776;</button>
-				<span class="page-title">{ pageTitleFromPath(ctx) }</span>
+				<button class="hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Открыть меню">&#9776;</button>
+				<span class="page-title">{ atmoPageTitle(ctx) }</span>
 			</div>
 				<div class="header-right">
-					<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark mode">
+					<button class="theme-toggle" onclick="toggleTheme()" aria-label="Переключить тему">
 						<svg class="theme-icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 							<path d="M12 2.25C12.4142 2.25 12.75 2.58579 12.75 3V5.25C12.75 5.66421 12.4142 6 12 6C11.5858 6 11.25 5.66421 11.25 5.25V3C11.25 2.58579 11.5858 2.25 12 2.25Z" fill="currentColor"/>
 							<path d="M7.5 12C7.5 9.51472 9.51472 7.5 12 7.5C14.4853 7.5 16.5 9.51472 16.5 12C16.5 14.4853 14.4853 16.5 12 16.5C9.51472 16.5 7.5 14.4853 7.5 12Z" fill="currentColor"/>
@@ -193,14 +186,14 @@ templ Layout(title string, children ...templ.Component) {
 					</button>
 						if getUser(ctx) != nil {
 							<details class="dropdown">
-								<summary>{ getUser(ctx).Name }</summary>
+								<summary>{ getUser(ctx).Name } · { atmoRoleLabel(getUser(ctx).Role) }</summary>
 							<ul>
-								<li><a href="/preferences">Preferences</a></li>
-								<li><a href="/change-password">Change Password</a></li>
+								<li><a href="/preferences">Личные настройки</a></li>
+								<li><a href="/change-password">Сменить пароль</a></li>
 									<li>
 									<form action="/logout" method="post" hx-boost="false">
 										<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-										<button type="submit">Logout</button>
+										<button type="submit">Выйти</button>
 									</form>
 								</li>
 								</ul>
@@ -210,8 +203,8 @@ templ Layout(title string, children ...templ.Component) {
 				</header>
 				if getFlash(ctx) != "" {
 					<div class="flash-banner" role="alert" id="flash-banner">
-						<span>{ getFlash(ctx) }</span>
-						<button class="flash-close" onclick="this.parentElement.remove()" aria-label="Dismiss">&times;</button>
+						<span>{ atmoMessage(getFlash(ctx)) }</span>
+						<button class="flash-close" onclick="this.parentElement.remove()" aria-label="Закрыть уведомление">&times;</button>
 					</div>
 					<script>
 						setTimeout(function(){ var f=document.getElementById('flash-banner'); if(f){ f.style.opacity='0'; f.style.transition='opacity 0.5s'; setTimeout(function(){ if(f) f.remove(); },500); } }, 4000);

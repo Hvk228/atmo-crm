@@ -16,7 +16,7 @@ const { chromium } = require('playwright-core');
     let activityRequests = 0;
     async function activityText() {
       await page.locator('#backup-activity .activity-item').waitFor();
-      assert.equal(await page.locator('#backup-activity h4').textContent(), 'Recent Activity');
+      assert.equal(await page.locator('#backup-activity h4').textContent(), 'Последние действия');
       assert.equal(await page.locator('#backup-activity form').count(), 0, 'activity must be a shared fragment, not a nested Backup page');
       assert.equal(await page.locator('#backup-activity a').last().getAttribute('href'), '/activity?type=instance');
       return page.locator('#backup-activity').textContent();
@@ -108,7 +108,7 @@ const { chromium } = require('playwright-core');
     assert.equal(await page.locator('form[action="/settings/enable-email"]').count(), 1);
     await page.locator('.settings-tabs [data-tab=backup]').click();
     await page.waitForURL('**/settings/backup');
-    assert.equal(await page.title(), 'Settings - FreeFSM');
+    assert.equal(await page.title(), 'Настройки — ATMO CRM');
     assert.equal(await page.locator('.settings-tabs .active').getAttribute('data-tab'), 'backup');
     assert.equal(await page.locator('.settings-tabs [aria-current=true]').getAttribute('data-tab'), 'backup');
     assert.equal(await page.locator('#backup-create').evaluate(form => form.parentElement.closest('form')), null);

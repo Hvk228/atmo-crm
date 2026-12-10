@@ -7,7 +7,7 @@ templ LocationViewRow(customerID int64, l LocationRow, readOnly bool) {
 		<td>
 			{ l.Title }
 			if l.IsPrimary {
-				<small>Primary</small>
+				<small>Основной</small>
 			}
 		</td>
 		<td>
@@ -23,12 +23,12 @@ templ LocationViewRow(customerID int64, l LocationRow, readOnly bool) {
 				<button class="outline small customer-add-button"
 					hx-get={ templ.URL(fmt.Sprintf("/customers/%d/locations/%d/edit", customerID, l.ID)) }
 					hx-target={ templ.SafeURL(fmt.Sprintf("#location-%d", l.ID)) }
-					hx-swap="outerHTML">Edit</button>
+					hx-swap="outerHTML">Изменить</button>
 				<button class="outline contrast small customer-add-button"
 					hx-post={ templ.URL(fmt.Sprintf("/customers/%d/locations/%d/delete", customerID, l.ID)) }
-					hx-confirm="Delete this location?"
+					hx-confirm="Удалить этот адрес?"
 					hx-target="#locations-section"
-					hx-swap="outerHTML">Del</button>
+					hx-swap="outerHTML">Удалить</button>
 			</td>
 		}
 	</tr>
@@ -39,7 +39,7 @@ templ LocationViewCard(customerID int64, l LocationRow, readOnly bool) {
 		<div class="customer-rail-card-header">
 			<strong>{ l.Title }</strong>
 			if l.IsPrimary {
-				<small>Primary</small>
+				<small>Основной</small>
 			}
 		</div>
 		<div class="customer-rail-card-body">
@@ -57,12 +57,12 @@ templ LocationViewCard(customerID int64, l LocationRow, readOnly bool) {
 				<button class="outline small customer-add-button"
 					hx-get={ templ.URL(fmt.Sprintf("/customers/%d/locations/%d/edit?compact=1", customerID, l.ID)) }
 					hx-target={ templ.SafeURL(fmt.Sprintf("#location-%d", l.ID)) }
-					hx-swap="outerHTML">Edit</button>
+					hx-swap="outerHTML">Изменить</button>
 				<button class="outline contrast small customer-add-button"
 					hx-post={ templ.URL(fmt.Sprintf("/customers/%d/locations/%d/delete?compact=1", customerID, l.ID)) }
-					hx-confirm="Delete this location?"
+					hx-confirm="Удалить этот адрес?"
 					hx-target="#locations-section"
-					hx-swap="outerHTML">Del</button>
+					hx-swap="outerHTML">Удалить</button>
 			</div>
 		}
 	</div>

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/freefsm-project/freefsm/internal/statusflow/jobrules"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -29,11 +30,15 @@ const (
 	Invoice  ObjectType = "invoice"
 
 	JobNew               CategoryKey = "job:new"
+	JobAssigned          CategoryKey = "job:assigned"
+	JobAccepted          CategoryKey = "job:accepted"
 	JobTravelTime        CategoryKey = "job:travel_time"
+	JobOnSite            CategoryKey = "job:on_site"
 	JobInProgress        CategoryKey = "job:in_progress"
 	JobPending           CategoryKey = "job:pending"
 	JobCompleted         CategoryKey = "job:completed"
 	JobCanceled          CategoryKey = "job:canceled"
+	JobRejected          CategoryKey = "job:rejected"
 	ProjectNew           CategoryKey = "project:new"
 	ProjectInProgress    CategoryKey = "project:in_progress"
 	ProjectPending       CategoryKey = "project:pending"
@@ -60,7 +65,7 @@ type Category struct {
 }
 
 var Categories = []Category{
-	{JobNew, Job, false, true}, {JobTravelTime, Job, false, true}, {JobInProgress, Job, false, true}, {JobPending, Job, false, true}, {JobCompleted, Job, true, true}, {JobCanceled, Job, true, true},
+	{JobNew, Job, false, true}, {JobAssigned, Job, false, true}, {JobAccepted, Job, false, true}, {JobTravelTime, Job, false, true}, {JobOnSite, Job, false, true}, {JobInProgress, Job, false, true}, {JobCompleted, Job, true, true}, {JobCanceled, Job, true, true}, {JobRejected, Job, true, true}, {JobPending, Job, false, true},
 	{ProjectNew, Project, false, true}, {ProjectInProgress, Project, false, true}, {ProjectPending, Project, false, true}, {ProjectCompleted, Project, true, true}, {ProjectCanceled, Project, true, true},
 	{EstimateDraft, Estimate, false, true}, {EstimateEstimate, Estimate, false, true}, {EstimateSent, Estimate, false, true}, {EstimateAccepted, Estimate, false, true}, {EstimateRejected, Estimate, false, true}, {EstimateCompleted, Estimate, true, true},
 	{InvoiceDraft, Invoice, false, true}, {InvoiceInvoiced, Invoice, false, true}, {InvoiceSent, Invoice, false, true}, {InvoicePartiallyPaid, Invoice, false, false}, {InvoicePaid, Invoice, false, false}, {InvoiceVoid, Invoice, true, true},
@@ -74,7 +79,8 @@ var (
 	ErrConfirmationRequired = errors.New("moving an in-use status requires confirmation")
 	ErrPaymentDerived       = errors.New("payment-derived invoice status is not manually selectable")
 	ErrActiveSettlement     = errors.New("invoice status cannot be changed while settlement is active")
-	ErrInvalidTransition    = errors.New("status transition is not valid from the current category")
+	ErrInvalidTransition    = jobrules.ErrInvalidTransition
+	ErrAssignmentRequired   = jobrules.ErrAssignmentRequired
 	ErrInvalidInput         = errors.New("status label, color, or category is invalid")
 )
 
@@ -150,7 +156,7 @@ func DefaultCreationCategory(typ ObjectType) CategoryKey {
 }
 
 func IsClosed(key CategoryKey) bool {
-	return key == JobCompleted || key == JobCanceled || key == ProjectCompleted || key == ProjectCanceled || key == EstimateCompleted || key == InvoiceVoid
+	return key == JobCompleted || key == JobCanceled || key == JobRejected || key == ProjectCompleted || key == ProjectCanceled || key == EstimateCompleted || key == InvoiceVoid
 }
 func CountsAsCompletion(key CategoryKey) bool {
 	return key == JobCompleted || key == ProjectCompleted || key == EstimateCompleted
@@ -236,8 +242,31 @@ func (s *Service) transitionTx(ctx context.Context, tx pgx.Tx, a Actor, typ Obje
 	}
 	var key CategoryKey
 	if err := tx.QueryRow(ctx, `SELECT s.category_key FROM statuses s JOIN status_workflows w ON w.id=s.workflow_id
-		 WHERE s.id=$1 AND s.company_id=$2 AND w.company_id=$2 AND w.object_type=$3`, statusID, a.CompanyID, typ).Scan(&key); err != nil {
+			 WHERE s.id=$1 AND s.company_id=$2 AND w.company_id=$2 AND w.object_type=$3`, statusID, a.CompanyID, typ).Scan(&key); err != nil {
 		return ErrWrongType
+	}
+	if typ == Job {
+		oldKey := JobNew // Historical nullable status is treated as New, not rewritten.
+		if oldID != nil {
+			if err := tx.QueryRow(ctx, `SELECT category_key FROM statuses WHERE id=$1 AND company_id=$2 FOR SHARE`, *oldID, a.CompanyID).Scan(&oldKey); err != nil {
+				return mapNoRows(err)
+			}
+		}
+		if oldID != nil && *oldID == statusID {
+			return nil
+		}
+		if !CanTransitionJob(a.Role, oldKey, key) {
+			return ErrInvalidTransition
+		}
+		if JobCategoryRequiresAssignment(key) && (a.Role != "admin" || key == JobAssigned) {
+			var assigned bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM job_assignments ja JOIN users u ON u.id=ja.user_id WHERE ja.job_id=$1 AND u.company_id=$2 AND u.is_active AND u.role IN ('tech','technician'))`, id, a.CompanyID).Scan(&assigned); err != nil {
+				return err
+			}
+			if !assigned {
+				return ErrAssignmentRequired
+			}
+		}
 	}
 	if typ == Invoice {
 		if key == InvoicePaid || key == InvoicePartiallyPaid {
@@ -598,7 +627,7 @@ func authenticate(ctx context.Context, tx pgx.Tx, a Actor) (Actor, error) {
 		return Actor{}, ErrForbidden
 	}
 	var role string
-	if err := tx.QueryRow(ctx, `SELECT role FROM users WHERE id=$1 AND company_id=$2 FOR SHARE`, a.ID, a.CompanyID).Scan(&role); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT role FROM users WHERE id=$1 AND company_id=$2 AND is_active FOR SHARE`, a.ID, a.CompanyID).Scan(&role); err != nil {
 		return Actor{}, ErrForbidden
 	}
 	a.Role = role

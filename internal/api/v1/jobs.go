@@ -66,6 +66,9 @@ func (h *handler) listJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	result := make([]jobDTO, 0, len(jobs))
 	for _, job := range jobs {
+		if job == nil || job.DeletedAt != nil || job.CompanyID == nil || *job.CompanyID != *actor.CompanyID {
+			continue
+		}
 		result = append(result, makeJobDTO(job, statuses, actor.Role))
 	}
 	writeJSON(w, http.StatusOK, result)
@@ -104,17 +107,40 @@ func (h *handler) updateJobStatus(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "status_id must be positive")
 		return
 	}
-	err := h.deps.StatusFlow.TransitionJob(r.Context(), statusflow.Actor{ID: actor.ID, CompanyID: *actor.CompanyID}, job.ID, request.StatusID)
+	statuses, err := h.jobStatuses(r, *actor.CompanyID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal_error", "could not load job statuses")
+		return
+	}
+	target, exists := statuses[request.StatusID]
+	if !exists {
+		writeError(w, http.StatusBadRequest, "invalid_status", "status is not valid for jobs")
+		return
+	}
+	from := statusflow.JobNew
+	if job.StatusID != nil {
+		current, exists := statuses[*job.StatusID]
+		if !exists {
+			writeError(w, http.StatusBadRequest, "invalid_status", "current job status is unavailable")
+			return
+		}
+		from = current.Category
+	}
+	if !statusflow.CanTransitionJob(actor.Role, from, target.Category) {
+		writeError(w, http.StatusForbidden, "forbidden", "status change is not allowed")
+		return
+	}
+	err = h.deps.StatusFlow.TransitionJob(r.Context(), statusflow.Actor{ID: actor.ID, CompanyID: *actor.CompanyID, Role: actor.Role}, job.ID, request.StatusID)
 	if err != nil {
 		writeStatusFlowError(w, err)
 		return
 	}
 	updated, err := h.deps.Jobs.GetByIDForCompany(r.Context(), *actor.CompanyID, job.ID)
-	if err != nil {
+	if err != nil || updated == nil || updated.CompanyID == nil || *updated.CompanyID != *actor.CompanyID || updated.ID != job.ID {
 		writeError(w, http.StatusInternalServerError, "internal_error", "status changed but job could not be reloaded")
 		return
 	}
-	statuses, err := h.jobStatuses(r, *actor.CompanyID)
+	statuses, err = h.jobStatuses(r, *actor.CompanyID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal_error", "status changed but statuses could not be loaded")
 		return
@@ -177,14 +203,14 @@ func (h *handler) authorizedJob(w http.ResponseWriter, r *http.Request) (*ent.Jo
 	}
 	actor := actorFromContext(r.Context())
 	job, err := h.deps.Jobs.GetByIDForCompany(r.Context(), *actor.CompanyID, id)
-	if err != nil || job == nil || job.DeletedAt != nil {
+	if err != nil || job == nil || job.ID != id || job.DeletedAt != nil || job.CompanyID == nil || *job.CompanyID != *actor.CompanyID {
 		writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 		return nil, nil, false
 	}
 	if isOffice(actor.Role) {
 		return job, actor, true
 	}
-	if !isTech(actor.Role) || !h.deps.Policy.IsUserAssignedToJob(r.Context(), id, actor.ID) {
+	if !isTech(actor.Role) || h.deps.Policy == nil || !h.deps.Policy.IsUserAssignedToJob(r.Context(), id, actor.ID) {
 		writeError(w, http.StatusForbidden, "forbidden", "job is not assigned to this user")
 		return nil, nil, false
 	}
@@ -237,9 +263,11 @@ func makeJobDTO(job *ent.Job, statuses map[int64]statusDTO, role string) jobDTO 
 	}
 	if isOffice(role) {
 		dto.CustomerID = &job.CustomerID
-		dto.ProjectID = job.ProjectID
 		dto.LocationID = job.LocationID
 		dto.CustomerContactID = job.CustomerContactID
+	}
+	if role == "admin" {
+		dto.ProjectID = job.ProjectID
 		dto.AssetID = job.AssetID
 		dto.BillingType = &job.BillingType
 		lineItems, _ := services.DecodeLineItems(job.LineItems)

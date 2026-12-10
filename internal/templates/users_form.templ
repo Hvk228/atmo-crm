@@ -1,41 +1,41 @@
 package templates
 
 templ UserForm(p UserFormData) {
-	@Layout(userFormTitle(p.IsNew)) {
+	@Layout(atmoLabel(userFormTitle(p.IsNew))) {
 
 		<form action={ templ.URL(userFormAction(p.IsNew, p.User.User.ID)) } method="post" class="entity-form compact-form">
 			<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
 			<label>
-				Name
+				Имя
 				<input type="text" name="name" value={ p.User.User.Name } required autofocus/>
 			</label>
 			<label>
-				Email
+				Электронная почта
 				<input type="email" name="email" value={ p.User.User.Email } required/>
 			</label>
 			if p.IsNew {
 				@NewPasswordFields(NewPasswordFieldsOptions{
-					ID: "user-password", Name: "password", Label: "Password", Placeholder: "Password",
-					ConfirmID: "user-confirm-password", ConfirmLabel: "Confirm Password", ConfirmPlaceholder: "Confirm password",
+					ID: "user-password", Name: "password", Label: "Пароль", Placeholder: "Пароль",
+					ConfirmID: "user-confirm-password", ConfirmLabel: "Подтвердите пароль", ConfirmPlaceholder: "Подтвердите пароль",
 					Autocomplete: "new-password", MinLength: 8, Disabled: true,
 					WrapperID: "password_fields", WrapperClass: "is-hidden",
 				})
 				<label>
 					<input type="checkbox" name="send_welcome_email" id="send_welcome_email" checked/>
-					Send welcome email with temporary password
+					Отправить приглашение с временным паролем
 				</label>
 			}
 			<label>
-				Role
+				Роль
 				<select name="role">
 					for _, r := range p.Roles {
-						<option value={ r } selected?={ p.User.User.Role == r }>{ r }</option>
+						<option value={ r } selected?={ p.User.User.Role == r }>{ atmoRoleLabel(r) }</option>
 					}
 				</select>
 			</label>
 			<div class="entity-form-actions">
-				<button type="submit">Save</button>
-				<a href="/users" role="button" class="outline">Cancel</a>
+				<button type="submit">Сохранить</button>
+				<a href="/users" role="button" class="outline">Отмена</a>
 			</div>
 		</form>
 		if p.IsNew {

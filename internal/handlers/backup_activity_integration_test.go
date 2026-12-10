@@ -69,16 +69,17 @@ func TestBackupActivityHTTPVisibilityIntegration(t *testing.T) {
 		assertNotContains(t, body, "Ordinary customer activity")
 	}
 	body := requestBody(t, backupRouter, cookies["admin"], http.MethodGet, "/settings/backup/activity", http.StatusOK)
-	assertContains(t, body, "Recent Activity")
+	assertContains(t, body, "Последние действия")
 	assertContains(t, body, "/activity?type=instance")
 	if count := strings.Count(body, "Historical backup administrator"); count != 10 {
 		t.Fatalf("recent panel returned %d entries, want 10", count)
 	}
-	body = requestBody(t, globalRouter, cookies["dispatcher"], http.MethodGet, "/activity", http.StatusOK)
+	body = requestBody(t, globalRouter, cookies["admin"], http.MethodGet, "/activity?type=customer", http.StatusOK)
 	assertContains(t, body, "Ordinary customer activity")
 	assertNotContains(t, body, "Historical backup administrator")
-	body = requestBody(t, globalRouter, cookies["dispatcher"], http.MethodGet, "/activity?action=backup_created", http.StatusOK)
-	assertNotContains(t, body, "Historical backup administrator")
+	body = requestBody(t, globalRouter, cookies["admin"], http.MethodGet, "/activity?action=backup_created", http.StatusOK)
+	assertContains(t, body, "Historical backup administrator")
+	expectStatus(t, globalRouter, cookies["dispatcher"], http.MethodGet, "/activity", http.StatusForbidden)
 	expectStatus(t, globalRouter, cookies["tech"], http.MethodGet, "/activity", http.StatusForbidden)
 
 	// Prove the maintenance/status shell renders with both database clients

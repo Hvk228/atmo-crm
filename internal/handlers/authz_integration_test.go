@@ -116,9 +116,9 @@ func TestHTTPAuthorizationBoundaries(t *testing.T) {
 
 	t.Run("dispatcher route boundaries", func(t *testing.T) {
 		expectStatus(t, router, dispatcherCookie, http.MethodGet, "/customers", http.StatusOK)
-		expectStatus(t, router, dispatcherCookie, http.MethodGet, "/invoices", http.StatusOK)
-		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/invoices/%d", invoice.ID), http.StatusOK)
-		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/estimates/%d", estimate.ID), http.StatusOK)
+		expectStatus(t, router, dispatcherCookie, http.MethodGet, "/invoices", http.StatusForbidden)
+		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/invoices/%d", invoice.ID), http.StatusForbidden)
+		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/estimates/%d", estimate.ID), http.StatusForbidden)
 		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/jobs/%d", assignedJob.ID), http.StatusOK)
 		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/jobs/%d", archivedJob.ID), http.StatusOK)
 	})
@@ -129,7 +129,7 @@ func TestHTTPAuthorizationBoundaries(t *testing.T) {
 		expectStatus(t, router, techCookie, http.MethodPost, path, http.StatusForbidden)
 		expectStatus(t, router, adminCookie, http.MethodPost, "/invoices/not-an-id/tags/1/attach", http.StatusBadRequest)
 		expectStatus(t, router, adminCookie, http.MethodPost, fmt.Sprintf("/invoices/%d/tags/%d/attach", invoice.ID, otherTag.ID), http.StatusNotFound)
-		expectStatus(t, router, adminCookie, http.MethodPost, fmt.Sprintf("/invoices/%d/tags/%d/attach", otherInvoice.ID, tag.ID), http.StatusNotFound)
+		expectStatus(t, router, adminCookie, http.MethodPost, fmt.Sprintf("/invoices/%d/tags/%d/attach", otherInvoice.ID, tag.ID), http.StatusForbidden)
 		expectStatus(t, router, adminCookie, http.MethodPost, path, http.StatusOK)
 		expectStatus(t, router, adminCookie, http.MethodPost, path, http.StatusConflict)
 		expectStatus(t, router, adminCookie, http.MethodPost, fmt.Sprintf("/tags/%d/delete", tag.ID), http.StatusConflict)
@@ -157,7 +157,7 @@ func TestHTTPAuthorizationBoundaries(t *testing.T) {
 	})
 
 	t.Run("tech cannot mutate assigned jobs", func(t *testing.T) {
-		expectStatus(t, router, techCookie, http.MethodPost, fmt.Sprintf("/jobs/%d/status?status_id=%d", assignedJob.ID, status.ID), http.StatusForbidden)
+		expectStatus(t, router, techCookie, http.MethodPost, fmt.Sprintf("/jobs/%d/status?status_id=%d", assignedJob.ID, status.ID), http.StatusBadRequest)
 		expectStatus(t, router, techCookie, http.MethodPost, fmt.Sprintf("/jobs/%d/create-next-occurrence", assignedJob.ID), http.StatusForbidden)
 		expectStatus(t, router, techCookie, http.MethodPost, fmt.Sprintf("/jobs/%d/cancel-next-occurrence", assignedJob.ID), http.StatusForbidden)
 	})
@@ -174,14 +174,14 @@ func TestHTTPAuthorizationBoundaries(t *testing.T) {
 	t.Run("archived job pages are read-only", func(t *testing.T) {
 		dispatcherBody := requestBody(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/jobs/%d", archivedJob.ID), http.StatusOK)
 		assertContains(t, dispatcherBody, "Archived Route Job")
-		assertContains(t, dispatcherBody, "Archived on")
+		assertContains(t, dispatcherBody, "Заказ в архиве")
 		assertNotContains(t, dispatcherBody, "Edit")
 		assertNotContains(t, dispatcherBody, fmt.Sprintf("/jobs/%d/delete", archivedJob.ID))
 		assertNotContains(t, dispatcherBody, "Create Invoice")
-		assertNotContains(t, dispatcherBody, "Restore")
+		assertNotContains(t, dispatcherBody, "Восстановить")
 
 		adminBody := requestBody(t, router, adminCookie, http.MethodGet, fmt.Sprintf("/jobs/%d", archivedJob.ID), http.StatusOK)
-		assertContains(t, adminBody, "Restore")
+		assertContains(t, adminBody, "Восстановить")
 		assertNotContains(t, adminBody, "Create Invoice")
 
 		expectStatus(t, router, dispatcherCookie, http.MethodGet, fmt.Sprintf("/jobs/%d/edit", archivedJob.ID), http.StatusForbidden)
@@ -223,6 +223,13 @@ func TestHTTPAuthorizationBoundaries(t *testing.T) {
 		}
 	})
 
+	t.Run("historical cross-company customer link does not expose foreign data", func(t *testing.T) {
+		corrupt := client.Job.Create().SetCompanyID(companyID).SetCustomerID(otherCustomer.ID).SetJobType("Legacy customer link").SaveX(ctx)
+		client.JobAssignment.Create().SetJobID(corrupt.ID).SetUserID(tech.ID).SaveX(ctx)
+		body := requestBody(t, router, techCookie, http.MethodGet, fmt.Sprintf("/jobs/%d", corrupt.ID), http.StatusOK)
+		assertNotContains(t, body, "Other Customer")
+	})
+
 	t.Run("tech page hides commercial data", func(t *testing.T) {
 		body := requestBody(t, router, techCookie, http.MethodGet, fmt.Sprintf("/jobs/%d", assignedJob.ID), http.StatusOK)
 		assertContains(t, body, "Assigned Route Job")
@@ -232,21 +239,14 @@ func TestHTTPAuthorizationBoundaries(t *testing.T) {
 		assertNotContains(t, body, fmt.Sprintf("/jobs/%d/delete", assignedJob.ID))
 	})
 
-	t.Run("tech dashboard hides global widgets", func(t *testing.T) {
-		body := requestBody(t, router, techCookie, http.MethodGet, "/", http.StatusOK)
-		assertContains(t, body, "Assigned Work")
-		assertNotContains(t, body, "View Customers")
-		assertNotContains(t, body, "View Invoices")
-		assertNotContains(t, body, "Recent Activity")
-	})
+	t.Run("tech dashboard redirects to own jobs", func(t *testing.T) { expectStatus(t, router, techCookie, http.MethodGet, "/", http.StatusSeeOther) })
 
-	t.Run("tech search only shows assigned readable work", func(t *testing.T) {
-		body := requestBody(t, router, techCookie, http.MethodGet, "/search?q=Route", http.StatusOK)
+	t.Run("tech search is restricted to scoped jobs list", func(t *testing.T) {
+		expectStatus(t, router, techCookie, http.MethodGet, "/search?q=Route", http.StatusForbidden)
+		body := requestBody(t, router, techCookie, http.MethodGet, "/jobs?search=Route", http.StatusOK)
 		assertContains(t, body, "Assigned Route Job")
 		assertNotContains(t, body, "Unassigned Route Job")
 		assertNotContains(t, body, "Archived Route Job")
-		assertNotContains(t, body, "Invoices")
-		assertNotContains(t, body, "Estimates")
 	})
 }
 

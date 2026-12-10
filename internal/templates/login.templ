@@ -1,32 +1,32 @@
 package templates
 
 templ LoginPage(p LoginPageData) {
-	@Layout("Login") {
+	@Layout("Вход") {
 		<article class="auth-card auth-card-sm">
 			<div class="auth-logo">
-				<img src="/static/img/logo.png" alt="FreeFSM"/>
+				<strong>ATMO CRM</strong>
 			</div>
 			<hgroup>
-				<h2>Login</h2>
-				<p>Sign in to FreeFSM</p>
+				<h2>Вход</h2>
+				<p>Вход в ATMO CRM</p>
 			</hgroup>
 			if p.Error != "" {
-				<div class="error-msg">{ p.Error }</div>
+				<div class="error-msg">{ atmoMessage(p.Error) }</div>
 			}
 			<form action="/login" method="post" hx-boost="false">
 				<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
 				<label>
-					Email
+					Электронная почта
 					<input type="email" name="email" placeholder="email@example.com" required autofocus/>
 				</label>
 				@PasswordField(PasswordFieldOptions{
-					ID: "login-password", Name: "password", Label: "Password", Placeholder: "Password",
+					ID: "login-password", Name: "password", Label: "Пароль", Placeholder: "Пароль",
 					Autocomplete: "current-password", Required: true,
 				})
-				<button type="submit">Sign In</button>
+				<button type="submit">Войти</button>
 			</form>
 			<p class="auth-link auth-link-center">
-				<a href="/forgot-password">Forgot password?</a>
+				<a href="/forgot-password">Забыли пароль?</a>
 			</p>
 		</article>
 	}

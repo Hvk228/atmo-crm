@@ -3,96 +3,55 @@ package templates
 import "fmt"
 
 templ JobsIndex(p JobListPageData) {
-	@Layout("Jobs") {
-		@JobsListContent(p)
-
-		if canManageOperational(ctx) {
-			<div hx-get="/jobs/activity" hx-trigger="load" hx-swap="innerHTML" class="shared-widget">
-				<p>Loading recent activity...</p>
-			</div>
-		}
-	}
+	@Layout("Заказы") { @JobsListContent(p) }
 }
 
 templ JobsListContent(p JobListPageData) {
 	<div id="job-list-content" class="focused-list-content">
 		@ListToolbar(ListToolbarData{
 			Action: "/jobs", Target: "#job-list-content", Search: p.Search,
-			SearchPlaceholder: "Search by type or subtitle...", NewURL: operationalNewURL(ctx, "/jobs/new"), NewLabel: "New Job",
+			SearchPlaceholder: "Поиск по услуге или описанию проблемы…", NewURL: operationalNewURL(ctx, "/jobs/new"), NewLabel: "Новый заказ",
 			ShowFilter: true, Filters: filterValues("status_id", fmt.Sprintf("%d", p.StatusID)), Scope: customerScope(p.CustomerID),
 			FilterCount: activeFilterCount(filterValues("status_id", fmt.Sprintf("%d", p.StatusID))),
 		}) {
-			<label>Job status
-				<select name="status_id">
-					<option value="0">All Statuses</option>
-					for _, s := range p.Statuses {
-						<option value={ fmt.Sprintf("%d", s.Value) } selected?={ p.StatusID == s.Value }>{ s.Label }</option>
-					}
-				</select>
-			</label>
+			<label>Статус заказа<select name="status_id"><option value="0">Все статусы</option>
+				for _, s := range p.Statuses {
+					<option value={ fmt.Sprintf("%d", s.Value) } selected?={ p.StatusID == s.Value }>{ s.Label }</option>
+				}
+			</select></label>
 		}
 		@JobsTable(p)
 	</div>
 }
 
 templ JobsTable(p JobListPageData) {
-	<div class="focused-list-results">
-		<div class="work-queue-wrap">
-			<table class="work-queue-table">
-			<thead>
+	<div class="focused-list-results"><div class="work-queue-wrap"><table class="work-queue-table">
+		<thead><tr><th>Заказ / услуга</th><th>Клиент</th><th>Статус</th><th>Дата выезда</th><th>Мастер</th><th>Стоимость</th>
+			if canManageOperational(ctx) {
+				<th></th>
+			}
+		</tr></thead>
+		<tbody>
+			if len(p.Jobs) == 0 {
+				if canManageOperational(ctx) {
+					<tr><td colspan="7" class="work-queue-empty"><p>Заказы не найдены.</p><a href="/jobs/new" role="button" class="outline">Создать заказ</a></td></tr>
+				} else {
+					<tr><td colspan="6" class="work-queue-empty"><p>Назначенных заказов пока нет.</p></td></tr>
+				}
+			}
+			for _, j := range p.Jobs {
 				<tr>
-					<th>Job</th>
-					<th>Customer</th>
-					<th>Status</th>
-					<th>Scheduled</th>
+					<td><a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="work-queue-title">{ j.DisplayName }</a></td>
+					<td>{ j.Customer }</td>
+					<td class="work-queue-status"><span class="status-badge" style={ badgeStyle(j.StatusColor) }>{ j.StatusName }</span></td>
+					<td>{ atmoJobValue(j.StartTime) }</td><td>{ atmoJobValue(j.Technician) }</td><td>{ j.Cost }</td>
 					if canManageOperational(ctx) {
-						<th>Billing</th>
-						<th></th>
+						<td class="work-queue-actions"><a href={ templ.URL(fmt.Sprintf("/jobs/%d/edit", j.ID)) } role="button" class="outline small" aria-label={ fmt.Sprintf("Редактировать заказ %s", j.DisplayName) }>Редактировать</a></td>
 					}
 				</tr>
-			</thead>
-			<tbody>
-				if len(p.Jobs) == 0 {
-					if canManageOperational(ctx) {
-						<tr><td colspan="6" class="work-queue-empty">
-							<p>No jobs found.</p>
-							<a href="/jobs/new" role="button" class="outline">Create your first job</a>
-						</td></tr>
-					} else {
-						<tr><td colspan="4" class="work-queue-empty">
-							<p>No assigned jobs found.</p>
-						</td></tr>
-					}
-				}
-				for _, j := range p.Jobs {
-					<tr>
-						<td>
-							<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="work-queue-title">{ j.DisplayName }</a>
-						</td>
-						<td>{ j.Customer }</td>
-						<td class="work-queue-status"><span class="status-badge" style={ badgeStyle(j.StatusColor) }>{ j.StatusName }</span></td>
-						<td>{ j.StartTime }</td>
-						if canManageOperational(ctx) {
-							<td>{ j.BillingType }</td>
-							<td class="work-queue-actions">
-								<a href={ templ.URL(fmt.Sprintf("/jobs/%d/edit", j.ID)) } role="button" class="outline small" aria-label={ fmt.Sprintf("Edit %s", j.DisplayName) }>Edit</a>
-								<form action={ templ.URL(fmt.Sprintf("/jobs/%d/delete", j.ID)) } method="post" hx-confirm="Delete this job?">
-									<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-									<button class="outline contrast small" aria-label={ fmt.Sprintf("Delete %s", j.DisplayName) }>Del</button>
-								</form>
-							</td>
-						}
-					</tr>
-				}
-			</tbody>
-			</table>
-		</div>
-		@Pagination(PaginationData{
-			CurrentPage: p.Page,
-			TotalPages:  p.TotalPages,
-			BaseURL:     "/jobs",
-			Query:       listQuery(p.Search, filterValues("status_id", fmt.Sprintf("%d", p.StatusID)), customerScope(p.CustomerID)),
-			Target:      "#job-list-content",
-		})
+			}
+		</tbody>
+	</table></div>
+	@Pagination(PaginationData{CurrentPage: p.Page, TotalPages: p.TotalPages, BaseURL: "/jobs", Query: listQuery(p.Search, filterValues("status_id", fmt.Sprintf("%d", p.StatusID)), customerScope(p.CustomerID)), Target: "#job-list-content"})
 	</div>
 }

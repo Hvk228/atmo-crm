@@ -25,7 +25,7 @@ func TestBackupActivitySharedRendering(t *testing.T) {
 			if err := component.Render(context.Background(), &body); err != nil {
 				t.Fatal(err)
 			}
-			for _, text := range []string{"Original administrator", "could not complete restoring", "Source company", "storage", "install", "diagnostic-123", "&lt;script&gt;"} {
+			for _, text := range []string{"Original administrator", "не смог(ла) завершить восстановление", "Source company", "storage", "install", "diagnostic-123", "&lt;script&gt;"} {
 				if !strings.Contains(body.String(), text) {
 					t.Fatalf("missing %q in rendered activity", text)
 				}

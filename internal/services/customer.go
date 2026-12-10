@@ -251,3 +251,44 @@ func PaginationTotalPages(total, perPage int) int {
 var CustomerStatuses = []string{"lead", "opportunity", "customer", "lost", "inactive"}
 
 var CustomerAccountTypes = []string{"individual", "company"}
+
+func (s *CustomerService) ListForCompany(ctx context.Context, companyID int64, search, status string, page, perPage int) ([]*ent.Customer, int, error) {
+	if companyID <= 0 {
+		return nil, 0, fmt.Errorf("company is required")
+	}
+	q := s.client.Customer.Query().Where(customer.CompanyIDEQ(companyID), customer.DeletedAtIsNil())
+
+	if search != "" {
+		q = q.Where(
+			customer.Or(
+				customer.DisplayNameContainsFold(search),
+				customer.EmailContainsFold(search),
+				customer.PhoneContains(search),
+				customer.FirstNameContainsFold(search),
+				customer.LastNameContainsFold(search),
+				customer.CompanyNameContainsFold(search),
+			),
+		)
+	}
+
+	if status != "" {
+		q = q.Where(customer.StatusEQ(status))
+	}
+
+	total, err := q.Count(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count customers: %w", err)
+	}
+
+	offset := PaginationOffset(page, perPage)
+	customers, err := q.
+		Order(ent.Desc(customer.FieldUpdatedAt)).
+		Limit(perPage).
+		Offset(offset).
+		All(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list customers: %w", err)
+	}
+
+	return customers, total, nil
+}

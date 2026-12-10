@@ -17,7 +17,8 @@ func TestJobCreateUsesTenantDefaultStatusAfterRenameIntegration(t *testing.T) {
 	ctx := context.Background()
 	const companyID int64 = 11
 	customer := client.Customer.Create().SetCompanyID(companyID).SetDisplayName("Tenant customer").SaveX(ctx)
-	wantStatusID := createJobDefaultStatus(t, ctx, client, companyID, "Ready for dispatch", 1)
+	createJobDefaultStatus(t, ctx, client, companyID, "Ready for dispatch", 1)
+	wantStatusID := createAtmoAssignedStatus(t, ctx, client, companyID, "Ready for master")
 	createJobDefaultStatus(t, ctx, client, 12, "Foreign default", 1)
 	localUser := client.User.Create().SetCompanyID(companyID).SetEmail("local-job-user@example.test").SetPasswordHash("hash").SetName("Local user").SaveX(ctx)
 
@@ -103,6 +104,7 @@ func TestJobCreateRejectsCustomerOutsideAuthenticatedCompanyBeforeWriteIntegrati
 	ctx := context.Background()
 	const companyID int64 = 21
 	createJobDefaultStatus(t, ctx, client, companyID, "New", 1)
+	createAtmoAssignedStatus(t, ctx, client, companyID, "Assigned")
 	foreign := client.Customer.Create().SetCompanyID(22).SetDisplayName("Foreign").SaveX(ctx)
 	companyless := client.Customer.Create().SetDisplayName("Companyless").SaveX(ctx)
 	missingID := int64(987654321)
@@ -217,6 +219,7 @@ func TestJobCreateRejectsForeignCompanyLinksAndAssignmentsIntegration(t *testing
 	const companyID int64 = 51
 	customer := client.Customer.Create().SetCompanyID(companyID).SetDisplayName("Local").SaveX(ctx)
 	createJobDefaultStatus(t, ctx, client, companyID, "New", 1)
+	createAtmoAssignedStatus(t, ctx, client, companyID, "Assigned")
 	foreignProject := client.Project.Create().SetCompanyID(52).SetCustomerID(customer.ID).SetName("Foreign project").SaveX(ctx)
 	foreignLocation := client.Location.Create().SetCompanyID(52).SetObjectType("customer").SetObjectID(customer.ID).SetTitle("Foreign location").SaveX(ctx)
 	foreignContact := client.CustomerContact.Create().SetCompanyID(52).SetCustomerID(customer.ID).SetFirstName("Foreign contact").SaveX(ctx)
@@ -256,6 +259,7 @@ func TestJobCreateAcceptsCanonicalLegacyCompanylessChildLinksIntegration(t *test
 	const companyID int64 = 55
 	customer := client.Customer.Create().SetCompanyID(companyID).SetDisplayName("Legacy customer").SaveX(ctx)
 	createJobDefaultStatus(t, ctx, client, companyID, "New", 1)
+	createAtmoAssignedStatus(t, ctx, client, companyID, "Assigned")
 	projectWorkflow := client.StatusWorkflow.Create().SetCompanyID(companyID).SetName("Project workflow").SetObjectType("project").SaveX(ctx)
 	client.Status.Create().SetCompanyID(companyID).SetWorkflowID(projectWorkflow.ID).SetName("New").SetCategoryKey("project:new").SetIsCategoryDefault(true).SaveX(ctx)
 	assetType := client.AssetType.Create().SetCompanyID(companyID).SetName("Equipment").SaveX(ctx)
@@ -347,6 +351,7 @@ func TestJobCreateNextOccurrenceEnforcesTenantSourceAndAssignmentsIntegration(t 
 	ctx := context.Background()
 	const companyID int64 = 61
 	createJobDefaultStatus(t, ctx, client, companyID, "New", 1)
+	createAtmoAssignedStatus(t, ctx, client, companyID, "Assigned")
 	localCustomer := client.Customer.Create().SetCompanyID(companyID).SetDisplayName("Local").SaveX(ctx)
 	foreignCustomer := client.Customer.Create().SetCompanyID(62).SetDisplayName("Foreign").SaveX(ctx)
 	foreignSource := client.Job.Create().SetCompanyID(62).SetCustomerID(foreignCustomer.ID).SetJobType("Foreign source").SetStartTime(time.Now()).SaveX(ctx)
@@ -500,6 +505,7 @@ func TestJobAssignmentPersistenceFailureRollsBackJobMutationIntegration(t *testi
 		const companyID int64 = 91
 		customer := client.Customer.Create().SetCompanyID(companyID).SetDisplayName("Customer").SaveX(ctx)
 		createJobDefaultStatus(t, ctx, client, companyID, "New", 1)
+		createAtmoAssignedStatus(t, ctx, client, companyID, "Assigned")
 		tech := client.User.Create().SetCompanyID(companyID).SetEmail("atomic-create@example.test").SetPasswordHash("hash").SetName("Tech").SaveX(ctx)
 		forceJobAssignmentMutationFailure(client)
 
@@ -558,4 +564,16 @@ func createJobDefaultStatus(t *testing.T, ctx context.Context, client *ent.Clien
 	t.Helper()
 	workflow := client.StatusWorkflow.Create().SetCompanyID(companyID).SetName(name + " workflow").SetObjectType("job").SaveX(ctx)
 	return client.Status.Create().SetCompanyID(companyID).SetWorkflowID(workflow.ID).SetName(name).SetCategoryKey("job:new").SetCategoryOrder(categoryOrder).SetIsCategoryDefault(true).SaveX(ctx).ID
+}
+
+func createAtmoAssignedStatus(t *testing.T, ctx context.Context, client *ent.Client, companyID int64, name string) int64 {
+	t.Helper()
+	wf := client.StatusWorkflow.Query().AllX(ctx)
+	for _, w := range wf {
+		if w.CompanyID != nil && *w.CompanyID == companyID && w.ObjectType == "job" {
+			return client.Status.Create().SetCompanyID(companyID).SetWorkflowID(w.ID).SetName(name).SetCategoryKey("job:assigned").SetCategoryOrder(1).SetIsCategoryDefault(true).SaveX(ctx).ID
+		}
+	}
+	t.Fatal("job workflow missing")
+	return 0
 }

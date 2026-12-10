@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	statusflow "github.com/freefsm-project/freefsm/internal/statusflow/jobrules"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -71,6 +72,9 @@ func (s *APIMutationService) SetSubtaskCompletion(ctx context.Context, actor Mut
 		return APISubtaskResult{}, err
 	}
 	defer tx.Rollback(ctx) // No-op after Commit.
+	if err = authenticateMutationActor(ctx, tx, &actor); err != nil {
+		return APISubtaskResult{}, err
+	}
 	if err = authorizeJobMutation(ctx, tx, actor, jobID); err != nil {
 		return APISubtaskResult{}, err
 	}
@@ -119,6 +123,9 @@ func (s *APIMutationService) ClockIn(ctx context.Context, actor MutationActor, j
 		return APITimeEntryResult{}, err
 	}
 	defer tx.Rollback(ctx)
+	if err = authenticateMutationActor(ctx, tx, &actor); err != nil {
+		return APITimeEntryResult{}, err
+	}
 	if err = authorizeJobMutation(ctx, tx, actor, jobID); err != nil {
 		return APITimeEntryResult{}, err
 	}
@@ -161,6 +168,9 @@ func (s *APIMutationService) ClockOut(ctx context.Context, actor MutationActor) 
 		return APITimeEntryResult{}, err
 	}
 	defer tx.Rollback(ctx)
+	if err = authenticateMutationActor(ctx, tx, &actor); err != nil {
+		return APITimeEntryResult{}, err
+	}
 
 	var result APITimeEntryResult
 	err = tx.QueryRow(ctx, `
@@ -203,6 +213,20 @@ func validateMutation(actor MutationActor, jobID int64) error {
 	}
 	if jobID <= 0 {
 		return fmt.Errorf("invalid mutation job")
+	}
+	return nil
+}
+
+func authenticateMutationActor(ctx context.Context, tx pgx.Tx, actor *MutationActor) error {
+	claimedRole := actor.Role
+	if err := tx.QueryRow(ctx, `SELECT role,name FROM users WHERE id=$1 AND company_id=$2 AND is_active FOR SHARE`, actor.UserID, actor.CompanyID).Scan(&actor.Role, &actor.Name); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrMutationForbidden
+		}
+		return fmt.Errorf("authenticate mutation actor: %w", err)
+	}
+	if claimedRole != actor.Role {
+		return ErrMutationForbidden
 	}
 	return nil
 }
@@ -251,7 +275,7 @@ func authorizeJobMutation(ctx context.Context, tx pgx.Tx, actor MutationActor, j
 	if err != nil {
 		return fmt.Errorf("lock mutation job status: %w", err)
 	}
-	if category == "job:completed" || category == "job:canceled" {
+	if statusflow.IsClosed(statusflow.CategoryKey(category)) {
 		return ErrMutationJobClosed
 	}
 	return nil

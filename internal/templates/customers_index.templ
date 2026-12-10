@@ -3,11 +3,11 @@ package templates
 import "fmt"
 
 templ CustomerIndex(p CustomerListPageData) {
-	@Layout("Customers") {
+	@Layout("Клиенты") {
 		@CustomerListContent(p)
 
 		<div hx-get="/customers/activity" hx-trigger="load" hx-swap="innerHTML" class="shared-widget">
-			<p>Loading recent activity...</p>
+			<p>Загрузка последних действий...</p>
 		</div>
 	}
 }
@@ -16,15 +16,15 @@ templ CustomerListContent(p CustomerListPageData) {
 	<div id="customer-list-content" class="focused-list-content">
 		@ListToolbar(ListToolbarData{
 			Action: "/customers", Target: "#customer-list-content", Search: p.Search,
-			SearchPlaceholder: "Search customers...", NewURL: "/customers/new", NewLabel: "New Customer",
+			SearchPlaceholder: "Поиск клиентов...", NewURL: "/customers/new", NewLabel: "Новый клиент",
 			ShowFilter: true, Filters: filterValues("status", p.StatusFilter),
 			FilterCount: activeFilterCount(filterValues("status", p.StatusFilter)),
 		}) {
 			<label>Customer status
 				<select name="status">
-					<option value="">All Statuses</option>
+					<option value="">Все статусы</option>
 					for _, s := range []string{"lead", "opportunity", "customer", "lost", "inactive"} {
-						<option value={ s } selected?={ p.StatusFilter == s }>{ s }</option>
+						<option value={ s } selected?={ p.StatusFilter == s }>{ atmoLabel(s) }</option>
 					}
 				</select>
 			</label>
@@ -39,18 +39,18 @@ templ CustomerTable(p CustomerListPageData) {
 			<table class="work-queue-table">
 			<thead>
 				<tr>
-					<th>Name</th>
-					<th>Email</th>
-					<th>Phone</th>
-					<th>Status</th>
+					<th>Имя</th>
+					<th>Электронная почта</th>
+					<th>Телефон</th>
+					<th>Статус</th>
 					<th></th>
 				</tr>
 			</thead>
 			<tbody>
 				if len(p.Customers) == 0 {
 					<tr><td colspan="5" class="work-queue-empty">
-						<p>No customers found.</p>
-						<a href="/customers/new" role="button" class="outline">Create your first customer</a>
+						<p>Клиенты не найдены.</p>
+						<a href="/customers/new" role="button" class="outline">Добавить первого клиента</a>
 					</td></tr>
 				}
 				for _, c := range p.Customers {
@@ -65,12 +65,12 @@ templ CustomerTable(p CustomerListPageData) {
 						</td>
 						<td>{ c.Email }</td>
 						<td>{ c.Phone }</td>
-						<td class="work-queue-status"><span class="status-badge" style={ badgeStyle(customerStatusColor(c.Status)) }>{ c.Status }</span></td>
+						<td class="work-queue-status"><span class="status-badge" style={ badgeStyle(customerStatusColor(c.Status)) }>{ atmoLabel(c.Status) }</span></td>
 						<td class="work-queue-actions">
-							<a href={ templ.URL(fmt.Sprintf("/customers/%d/edit", c.ID)) } role="button" class="outline small" aria-label={ fmt.Sprintf("Edit %s", c.DisplayName) }>Edit</a>
-							<form action={ templ.URL(fmt.Sprintf("/customers/%d/delete", c.ID)) } method="post" hx-confirm="Delete this customer?">
+							<a href={ templ.URL(fmt.Sprintf("/customers/%d/edit", c.ID)) } role="button" class="outline small" aria-label={ fmt.Sprintf("Изменить: %s", c.DisplayName) }>Изменить</a>
+							<form action={ templ.URL(fmt.Sprintf("/customers/%d/delete", c.ID)) } method="post" hx-confirm="Архивировать этого клиента?">
 								<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-								<button class="outline contrast small" aria-label={ fmt.Sprintf("Delete %s", c.DisplayName) }>Del</button>
+								<button class="outline contrast small" aria-label={ fmt.Sprintf("Удалить: %s", c.DisplayName) }>Удалить</button>
 							</form>
 						</td>
 					</tr>

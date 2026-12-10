@@ -12,10 +12,10 @@
     var revealing = input.type === 'password';
     input.type = revealing ? 'text' : 'password';
     button.setAttribute('aria-pressed', revealing ? 'true' : 'false');
-    button.setAttribute('aria-label', revealing ? 'Hide password' : 'Show password');
+    button.setAttribute('aria-label', revealing ? 'Скрыть пароль' : 'Показать пароль');
 
     var label = button.querySelector('[data-password-toggle-label]');
-    if (label) label.textContent = revealing ? 'Hide' : 'Show';
+    if (label) label.textContent = revealing ? 'Скрыть' : 'Показать';
 
     try {
       input.focus({ preventScroll: true });

@@ -73,7 +73,7 @@ func TestShowPagesRenderCompactQuantitiesAndCanonicalTotals(t *testing.T) {
 		component templ.Component
 		amounts   []string
 	}{
-		{"job", JobShow(JobDetail{LineItems: items}), []string{"$2.00", "$15.13"}},
+		{"job", AtmoJobLineItems(items), []string{"2.00 ₽", "15.13 ₽"}},
 		{"estimate", EstimateShow(EstimateDetail{TaxRate: "8.25", LineItems: items}), []string{"Subtotal: $17.13", "Tax: $1.25", "Grand Total: $18.38"}},
 		{"invoice", InvoiceShow(InvoiceDetail{TaxRate: "8.25", LineItems: items}), []string{"Subtotal: $17.13", "Tax: $1.25", "Grand Total: $18.38"}},
 	}

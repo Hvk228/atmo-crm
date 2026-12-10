@@ -62,7 +62,7 @@ func TestJobPostRoutesRejectStaleFormIdentityBeforeMutation(t *testing.T) {
 			if mutations != 0 {
 				t.Fatalf("service mutations = %d, want 0", mutations)
 			}
-			if !strings.Contains(strings.ToLower(rr.Body.String()), "reload") {
+			if !strings.Contains(strings.ToLower(rr.Body.String()), "обновите") {
 				t.Fatalf("response should give a generic reload instruction, got %q", rr.Body.String())
 			}
 		})
@@ -327,7 +327,7 @@ func TestJobMutationsMapExpectedValidationErrorToSafeBadRequest(t *testing.T) {
 			if rr.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, want %d", rr.Code, http.StatusBadRequest)
 			}
-			if got := rr.Body.String(); got != "Invalid job details\n" {
+			if got := rr.Body.String(); got != "Некорректные данные заказа\n" {
 				t.Fatalf("body = %q, want generic validation response", got)
 			}
 			if strings.Contains(rr.Body.String(), "private relation detail") {
@@ -361,7 +361,7 @@ func TestInvalidJobInputLogBoundsRequestControlledContext(t *testing.T) {
 	rr := httptest.NewRecorder()
 	handler.ServeHTTP(rr, req)
 
-	if rr.Code != http.StatusBadRequest || rr.Body.String() != "Invalid job details\n" {
+	if rr.Code != http.StatusBadRequest || rr.Body.String() != "Некорректные данные заказа\n" {
 		t.Fatalf("response status=%d body=%q, want generic 400", rr.Code, rr.Body.String())
 	}
 	var entry map[string]any
@@ -441,7 +441,7 @@ func TestJobStatusConfigurationErrorReturnsGeneric503AndLogsSafeContext(t *testi
 	if rr.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want %d", rr.Code, http.StatusServiceUnavailable)
 	}
-	if got := rr.Body.String(); got != "Service temporarily unavailable\n" {
+	if got := rr.Body.String(); got != "Сервис временно недоступен\n" {
 		t.Fatalf("body = %q, want generic unavailable response", got)
 	}
 	logOutput := logs.String()
@@ -499,7 +499,7 @@ func TestCreateNextOccurrencePassesCompanyAndMapsStatusConfigurationError(t *tes
 			if gotCompanyID != 7 || gotSourceID != 41 {
 				t.Fatalf("CreateNextOccurrence arguments = company %d, source %d; want company 7, source 41", gotCompanyID, gotSourceID)
 			}
-			if tt.wantStatus == http.StatusServiceUnavailable && rr.Body.String() != "Service temporarily unavailable\n" {
+			if tt.wantStatus == http.StatusServiceUnavailable && rr.Body.String() != "Сервис временно недоступен\n" {
 				t.Fatalf("body = %q, want generic unavailable response", rr.Body.String())
 			}
 		})

@@ -3,29 +3,29 @@ package templates
 import "fmt"
 
 templ SchedulePage(p SchedulePageData) {
-	@Layout("Schedule") {
+	@Layout("Расписание") {
 
 		<div class="schedule-toolbar">
 			<div class="schedule-toolbar-main">
 				<div class="schedule-primary-tabs">
-					<a href={ templ.URL("/schedule?tab=list&period="+func() string { if p.Period != "" { return p.Period } else { return "month" } }()+"&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "list") }>List</a>
-					<a href={ templ.URL("/schedule?tab=calendar&period="+func() string { if p.Period != "" && p.Period != "month" { return p.Period } else { return "month" } }()+"&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "calendar") }>Calendar</a>
+					<a href={ templ.URL("/schedule?tab=list&period="+func() string { if p.Period != "" { return p.Period } else { return "month" } }()+"&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "list") }>Список</a>
+					<a href={ templ.URL("/schedule?tab=calendar&period="+func() string { if p.Period != "" && p.Period != "month" { return p.Period } else { return "month" } }()+"&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "calendar") }>Календарь</a>
 					if canManageOperational(ctx) {
-						<a href={ templ.URL("/schedule?tab=dispatch&period="+func() string { if p.Period != "" { return p.Period } else { return "day" } }()+"&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "dispatch") }>Dispatch</a>
+						<a href={ templ.URL("/schedule?tab=dispatch&period="+func() string { if p.Period != "" { return p.Period } else { return "day" } }()+"&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "dispatch") }>Назначения</a>
 					}
-					<a href={ templ.URL("/schedule?tab=map&period=day&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "map") }>Map</a>
+					<a href={ templ.URL("/schedule?tab=map&period=day&date="+p.Date) } role="button" class={ scheduleTabClass(p.Tab == "map") }>Карта</a>
 					if canManageOperational(ctx) {
-						<a href="/jobs/new" role="button">New Job</a>
+						<a href="/jobs/new" role="button">Новый заказ</a>
 					}
 				</div>
 			</div>
 			<div class="schedule-toolbar-secondary">
 				if p.IsList || p.IsMonth || p.IsWeek || p.IsDay || p.IsDispatch {
 					<div class="schedule-toolbar-periods">
-						<nav class="schedule-period-tabs" aria-label="Schedule period">
-							<a href={ templ.URL("/schedule?tab="+p.Tab+"&period=month&date="+p.Date) } class={ schedulePeriodTabClass(p.Period == "month") }>Month</a>
-							<a href={ templ.URL("/schedule?tab="+p.Tab+"&period=week&date="+p.Date) } class={ schedulePeriodTabClass(p.Period == "week") }>Week</a>
-							<a href={ templ.URL("/schedule?tab="+p.Tab+"&period=day&date="+p.Date) } class={ schedulePeriodTabClass(p.Period == "day") }>Day</a>
+						<nav class="schedule-period-tabs" aria-label="Период расписания">
+							<a href={ templ.URL("/schedule?tab="+p.Tab+"&period=month&date="+p.Date) } class={ schedulePeriodTabClass(p.Period == "month") }>Месяц</a>
+							<a href={ templ.URL("/schedule?tab="+p.Tab+"&period=week&date="+p.Date) } class={ schedulePeriodTabClass(p.Period == "week") }>Неделя</a>
+							<a href={ templ.URL("/schedule?tab="+p.Tab+"&period=day&date="+p.Date) } class={ schedulePeriodTabClass(p.Period == "day") }>День</a>
 						</nav>
 					</div>
 				} else {
@@ -37,33 +37,33 @@ templ SchedulePage(p SchedulePageData) {
 							<a href={ templ.URL(fmt.Sprintf("/schedule?tab=list&period=%s&date=%s", p.Period, p.PrevDate)) } role="button" class="outline">&larr;</a>
 							<a href={ templ.URL(fmt.Sprintf("/schedule?tab=list&period=%s&date=%s", p.Period, p.NextDate)) } role="button" class="outline">&rarr;</a>
 						</div>
-						<h3>{ p.Title }</h3>
+						<h3>{ atmoCalendarText(p.Title) }</h3>
 					} else if p.IsMonth {
 						<div class="schedule-date-arrows">
 							<a href={ templ.URL(fmt.Sprintf("/schedule?tab=calendar&period=month&year=%d&month=%d", p.PrevYear, p.PrevMonth)) } role="button" class="outline">&larr;</a>
 							<a href={ templ.URL(fmt.Sprintf("/schedule?tab=calendar&period=month&year=%d&month=%d", p.NextYear, p.NextMonth)) } role="button" class="outline">&rarr;</a>
 						</div>
-						<h3>{ p.Title }</h3>
+						<h3>{ atmoCalendarText(p.Title) }</h3>
 					} else if p.IsWeek || p.IsDay {
 						<div class="schedule-date-arrows">
 							<a href={ templ.URL(fmt.Sprintf("/schedule?tab=calendar&period=%s&date=%s", p.Period, p.PrevDate)) } role="button" class="outline">&larr;</a>
 							<a href={ templ.URL(fmt.Sprintf("/schedule?tab=calendar&period=%s&date=%s", p.Period, p.NextDate)) } role="button" class="outline">&rarr;</a>
 						</div>
-						<h3>{ p.Title }</h3>
+						<h3>{ atmoCalendarText(p.Title) }</h3>
 					} else if p.IsDispatch {
 						<div class="schedule-date-arrows">
 							<a href={ templ.URL("/schedule?tab=dispatch&period="+p.Period+"&date="+p.PrevDate) } role="button" class="outline">&larr;</a>
 							<a href={ templ.URL("/schedule?tab=dispatch&period="+p.Period+"&date="+p.NextDate) } role="button" class="outline">&rarr;</a>
 						</div>
-						<h3>{ p.Title }</h3>
+						<h3>{ atmoCalendarText(p.Title) }</h3>
 					} else if p.IsMap {
 						<div class="schedule-date-arrows">
 							<a href={ templ.URL("/schedule?tab=map&period=day&date="+p.PrevDate) } role="button" class="outline">&larr;</a>
 							<a href={ templ.URL("/schedule?tab=map&period=day&date="+p.NextDate) } role="button" class="outline">&rarr;</a>
 						</div>
-						<h3>{ p.Title }</h3>
+						<h3>{ atmoCalendarText(p.Title) }</h3>
 					} else {
-						<h3>{ p.Title }</h3>
+						<h3>{ atmoCalendarText(p.Title) }</h3>
 					}
 				</div>
 				<div class="schedule-toolbar-spacer" aria-hidden="true"></div>
@@ -77,13 +77,13 @@ templ SchedulePage(p SchedulePageData) {
 			@dayView(p)
 		} else if p.IsList {
 			@listView(p)
-		} else if p.IsDispatch {
+		} else if p.IsDispatch && canManageOperational(ctx) {
 			@dispatchView(p)
 		} else if p.IsMap {
 			@mapView(p)
 		}
 		<div hx-get="/schedule/activity" hx-trigger="load" hx-swap="innerHTML" class="shared-widget">
-			<p>Loading recent schedule activity...</p>
+			<p>Загрузка истории расписания...</p>
 		</div>
 		if p.IsWeek || p.IsDay {
 			<script>
@@ -178,7 +178,7 @@ templ listView(p SchedulePageData) {
 templ scheduleListDayView(p SchedulePageData) {
 	<div class="schedule-list-day">
 		if len(p.Jobs) == 0 {
-			<p class="schedule-empty-cell">No scheduled jobs found.</p>
+			<p class="schedule-empty-cell">Запланированных заказов нет.</p>
 		}
 		for _, j := range p.Jobs {
 			<div class="schedule-list-day-card" style={ scheduleJobAccentStyle(j.StatusColor) }>
@@ -195,9 +195,6 @@ templ scheduleListDayView(p SchedulePageData) {
 				if j.AssigneeInitials != "" {
 					<span class="schedule-list-day-assignee" title={ j.Assignee } style={ assigneeBadgeStyle(j.AssigneeColor) }>{ j.AssigneeInitials }</span>
 				}
-				if j.InvoiceID > 0 {
-					<a href={ templ.URL(fmt.Sprintf("/invoices/%d", j.InvoiceID)) } class="schedule-list-day-invoice" style={ badgeStyle(j.InvoiceStatusColor) }>{ j.InvoiceStatusName }</a>
-				}
 			</div>
 		}
 	</div>
@@ -208,13 +205,13 @@ templ scheduleListWeekView(p SchedulePageData) {
 		<div class="schedule-list-week">
 			for _, day := range p.Days {
 				<div class={ "schedule-list-week-header", "today", day.IsToday }>
-					{ day.DayName }<br/><strong>{ fmt.Sprintf("%d", day.DayNum) }</strong>
+					{ atmoCalendarText(day.DayName) }<br/><strong>{ fmt.Sprintf("%d", day.DayNum) }</strong>
 				</div>
 			}
 			for _, day := range p.Days {
-				<div class={ "schedule-list-week-day", "calendar-drop-slot", "today", day.IsToday } data-date={ day.Date } ondragover="scheduleCalendarDragOver(event)" ondragleave="scheduleCalendarDragLeave(event)" ondrop="scheduleCalendarDrop(event, this)">
+				<div class={ "schedule-list-week-day", "calendar-drop-slot", "today", day.IsToday } data-date={ day.Date } ondragover={ atmoCalendarHandler(ctx, "scheduleCalendarDragOver(event)") } ondragleave={ atmoCalendarHandler(ctx, "scheduleCalendarDragLeave(event)") } ondrop={ atmoCalendarHandler(ctx, "scheduleCalendarDrop(event, this)") }>
 					for _, j := range day.Jobs {
-						<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="schedule-list-week-card" draggable="true" data-job-id={ fmt.Sprintf("%d", j.ID) } data-date={ j.DateISO } data-duration={ fmt.Sprintf("%d", j.Duration) } ondragstart="scheduleCalendarDrag(event)" style={ scheduleJobAccentStyle(j.StatusColor) }>
+						<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="schedule-list-week-card" draggable={ fmt.Sprintf("%t", canAdmin(ctx)) } data-job-id={ fmt.Sprintf("%d", j.ID) } data-date={ j.DateISO } data-duration={ fmt.Sprintf("%d", j.Duration) } ondragstart={ atmoCalendarHandler(ctx, "scheduleCalendarDrag(event)") } style={ scheduleJobAccentStyle(j.StatusColor) }>
 							<span class="schedule-list-week-card-time">{ j.TimeRange }</span>
 							<strong class="schedule-list-week-card-title">{ j.JobType }</strong>
 							<span class="schedule-list-week-card-meta">{ j.Customer }</span>
@@ -231,7 +228,7 @@ templ monthView(p SchedulePageData) {
 	<table class="calendar">
 		<thead>
 			<tr>
-				<th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th>
+				<th>Вс</th><th>Пн</th><th>Вт</th><th>Ср</th><th>Чт</th><th>Пт</th><th>Сб</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -241,10 +238,10 @@ templ monthView(p SchedulePageData) {
 						if day.DayNum == 0 {
 							<td class="empty"></td>
 						} else {
-							<td class={ "calendar-drop-slot", "schedule-month-day", "today", day.IsToday } data-date={ day.Date } data-day-href={ fmt.Sprintf("/schedule?tab=%s&period=day&date=%s", p.Tab, day.Date) } tabindex="0" ondragover="scheduleCalendarDragOver(event)" ondragleave="scheduleCalendarDragLeave(event)" ondrop="scheduleCalendarDrop(event, this)" onclick="scheduleOpenMonthDay(event, this)" onkeydown="scheduleOpenMonthDayKey(event, this)">
-								<div class="day-num"><a href={ templ.URL(fmt.Sprintf("/schedule?tab=%s&period=day&date=%s", p.Tab, day.Date)) } class="schedule-month-day-link" aria-label={ fmt.Sprintf("Open %s day view", day.Date) }>{ fmt.Sprintf("%d", day.DayNum) }</a></div>
+							<td class={ "calendar-drop-slot", "schedule-month-day", "today", day.IsToday } data-date={ day.Date } data-day-href={ fmt.Sprintf("/schedule?tab=%s&period=day&date=%s", p.Tab, day.Date) } tabindex="0" ondragover={ atmoCalendarHandler(ctx, "scheduleCalendarDragOver(event)") } ondragleave={ atmoCalendarHandler(ctx, "scheduleCalendarDragLeave(event)") } ondrop={ atmoCalendarHandler(ctx, "scheduleCalendarDrop(event, this)") } onclick="scheduleOpenMonthDay(event, this)" onkeydown="scheduleOpenMonthDayKey(event, this)">
+								<div class="day-num"><a href={ templ.URL(fmt.Sprintf("/schedule?tab=%s&period=day&date=%s", p.Tab, day.Date)) } class="schedule-month-day-link" aria-label={ fmt.Sprintf("Открыть день %s", day.Date) }>{ fmt.Sprintf("%d", day.DayNum) }</a></div>
 								for _, j := range day.Jobs {
-									<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="cal-job schedule-month-job" draggable="true" data-job-id={ fmt.Sprintf("%d", j.ID) } data-date={ j.DateISO } data-hour={ fmt.Sprintf("%d", j.Hour) } data-duration={ fmt.Sprintf("%d", j.Duration) } ondragstart="scheduleCalendarDrag(event)" style={ scheduleJobAccentStyle(j.StatusColor) }>
+									<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="cal-job schedule-month-job" draggable={ fmt.Sprintf("%t", canAdmin(ctx)) } data-job-id={ fmt.Sprintf("%d", j.ID) } data-date={ j.DateISO } data-hour={ fmt.Sprintf("%d", j.Hour) } data-duration={ fmt.Sprintf("%d", j.Duration) } ondragstart={ atmoCalendarHandler(ctx, "scheduleCalendarDrag(event)") } style={ scheduleJobAccentStyle(j.StatusColor) }>
 										<strong>{ j.JobType }</strong>
 										<small>{ j.Customer }</small>
 									</a>
@@ -264,18 +261,18 @@ templ weekView(p SchedulePageData) {
 			<div class="grid-header grid-header-empty"></div>
 			for _, day := range p.Days {
 				<div class={ "grid-header", "today", day.IsToday }>
-					{ day.DayName }<br/><strong>{ fmt.Sprintf("%d", day.DayNum) }</strong>
+					{ atmoCalendarText(day.DayName) }<br/><strong>{ fmt.Sprintf("%d", day.DayNum) }</strong>
 				</div>
 			}
 			for hour := 0; hour <= 23; hour++ {
 				<div class="grid-hour" id={ fmt.Sprintf("hour-%02d", hour) } style={ fmt.Sprintf("grid-row: %d; grid-column: 1;", hour + 2) }>{ fmt.Sprintf("%02d:00", hour) }</div>
 				for dayIndex, day := range p.Days {
-					<div class={ "grid-slot", "calendar-drop-slot", "today", day.IsToday } data-date={ day.Date } data-hour={ fmt.Sprintf("%d", hour) } ondragover="scheduleCalendarDragOver(event)" ondragleave="scheduleCalendarDragLeave(event)" ondrop="scheduleCalendarDrop(event, this)" style={ fmt.Sprintf("grid-row: %d; grid-column: %d;", hour + 2, dayIndex + 2) }></div>
+					<div class={ "grid-slot", "calendar-drop-slot", "today", day.IsToday } data-date={ day.Date } data-hour={ fmt.Sprintf("%d", hour) } ondragover={ atmoCalendarHandler(ctx, "scheduleCalendarDragOver(event)") } ondragleave={ atmoCalendarHandler(ctx, "scheduleCalendarDragLeave(event)") } ondrop={ atmoCalendarHandler(ctx, "scheduleCalendarDrop(event, this)") } style={ fmt.Sprintf("grid-row: %d; grid-column: %d;", hour + 2, dayIndex + 2) }></div>
 				}
 			}
 			for dayIndex, day := range p.Days {
 				for _, j := range day.Jobs {
-					<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="grid-job cal-job" draggable="true" data-job-id={ fmt.Sprintf("%d", j.ID) } data-date={ j.DateISO } data-hour={ fmt.Sprintf("%d", j.Hour) } data-duration={ fmt.Sprintf("%d", j.Duration) } ondragstart="scheduleCalendarDrag(event)"
+					<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="grid-job cal-job" draggable={ fmt.Sprintf("%t", canAdmin(ctx)) } data-job-id={ fmt.Sprintf("%d", j.ID) } data-date={ j.DateISO } data-hour={ fmt.Sprintf("%d", j.Hour) } data-duration={ fmt.Sprintf("%d", j.Duration) } ondragstart={ atmoCalendarHandler(ctx, "scheduleCalendarDrag(event)") }
 						style={ fmt.Sprintf("grid-row: %d / span %d; grid-column: %d;%s", j.Hour + 2, j.Duration, dayIndex + 2, scheduleJobAccentStyle(j.StatusColor)) }>
 						<strong>{ j.JobType }</strong>
 						<small>{ j.Customer }</small>
@@ -291,13 +288,13 @@ templ dayView(p SchedulePageData) {
 	<div class="schedule-scroll-wrapper" id="schedule-scroll">
 		<div class="schedule-grid day-view">
 			<div class="grid-header grid-header-empty"></div>
-			<div class="grid-header">Jobs</div>
+			<div class="grid-header">Заказы</div>
 			for hour := 0; hour <= 23; hour++ {
 				<div class="grid-hour" id={ fmt.Sprintf("hour-%02d", hour) } style={ fmt.Sprintf("grid-row: %d; grid-column: 1;", hour + 2) }>{ fmt.Sprintf("%02d:00", hour) }</div>
-				<div class="grid-slot calendar-drop-slot" data-date={ p.Date } data-hour={ fmt.Sprintf("%d", hour) } ondragover="scheduleCalendarDragOver(event)" ondragleave="scheduleCalendarDragLeave(event)" ondrop="scheduleCalendarDrop(event, this)" style={ fmt.Sprintf("grid-row: %d; grid-column: 2;", hour + 2) }></div>
+				<div class="grid-slot calendar-drop-slot" data-date={ p.Date } data-hour={ fmt.Sprintf("%d", hour) } ondragover={ atmoCalendarHandler(ctx, "scheduleCalendarDragOver(event)") } ondragleave={ atmoCalendarHandler(ctx, "scheduleCalendarDragLeave(event)") } ondrop={ atmoCalendarHandler(ctx, "scheduleCalendarDrop(event, this)") } style={ fmt.Sprintf("grid-row: %d; grid-column: 2;", hour + 2) }></div>
 			}
 			for _, j := range p.Jobs {
-				<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="grid-job cal-job" draggable="true" data-job-id={ fmt.Sprintf("%d", j.ID) } data-date={ j.DateISO } data-hour={ fmt.Sprintf("%d", j.Hour) } data-duration={ fmt.Sprintf("%d", j.Duration) } ondragstart="scheduleCalendarDrag(event)"
+				<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="grid-job cal-job" draggable={ fmt.Sprintf("%t", canAdmin(ctx)) } data-job-id={ fmt.Sprintf("%d", j.ID) } data-date={ j.DateISO } data-hour={ fmt.Sprintf("%d", j.Hour) } data-duration={ fmt.Sprintf("%d", j.Duration) } ondragstart={ atmoCalendarHandler(ctx, "scheduleCalendarDrag(event)") }
 					style={ fmt.Sprintf("grid-row: %d / span %d; grid-column: 2;%s", j.Hour + 2, j.Duration, scheduleJobAccentStyle(j.StatusColor)) }>
 					<strong>{ j.JobType }</strong> &mdash; { j.Customer }
 					<small>{ j.Time }</small>
@@ -308,15 +305,15 @@ templ dayView(p SchedulePageData) {
 }
 
 templ dispatchView(p SchedulePageData) {
-	<p class="schedule-help">Drag unscheduled jobs or scheduled cards into a user slot. Dropping replaces the job assignment with that user.</p>
+	<p class="schedule-help">Перетащите заказ в ячейку мастера. Назначение заказа будет заменено выбранным мастером.</p>
 	<div class="dispatch-layout" id="dispatch-board" data-date={ p.Date }>
 		<aside class="dispatch-unscheduled">
-			<header><strong>Unscheduled</strong></header>
+			<header><strong>Без даты</strong></header>
 			if len(p.UnscheduledJobs) == 0 {
-				<p class="dispatch-empty">No unscheduled jobs</p>
+				<p class="dispatch-empty">Заказов без даты нет</p>
 			}
 			for _, j := range p.UnscheduledJobs {
-				<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="dispatch-card" draggable="true" data-job-id={ fmt.Sprintf("%d", j.ID) } data-duration="1" ondragstart="scheduleDispatchDrag(event)">
+				<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="dispatch-card" draggable={ fmt.Sprintf("%t", canAdmin(ctx)) } data-job-id={ fmt.Sprintf("%d", j.ID) } data-duration="1" ondragstart={ atmoCalendarHandler(ctx, "scheduleDispatchDrag(event)") }>
 					<span class="status-badge" style={ badgeStyle(j.StatusColor) }>{ j.StatusName }</span>
 					<strong>{ j.JobType }</strong>
 					<small>{ j.Customer }</small>
@@ -327,9 +324,9 @@ templ dispatchView(p SchedulePageData) {
 			<table class="dispatch-matrix">
 				<thead>
 					<tr>
-						<th class="dispatch-tech-heading">User</th>
+						<th class="dispatch-tech-heading">Мастер</th>
 						for _, col := range p.DispatchMatrix.Columns {
-							<th class={ "today", col.IsToday }>{ col.Label }</th>
+							<th class={ "today", col.IsToday }>{ atmoCalendarText(col.Label) }</th>
 						}
 					</tr>
 				</thead>
@@ -338,9 +335,9 @@ templ dispatchView(p SchedulePageData) {
 						<tr>
 							<th class="dispatch-tech-name">{ row.Tech.Name }</th>
 							for _, cell := range row.Cells {
-			<td class="dispatch-slot" data-user-id={ fmt.Sprintf("%d", row.Tech.ID) } data-date={ cell.Column.Date } data-hour={ func() string { if p.Period == "day" { return fmt.Sprintf("%d", cell.Column.Hour) } else { return "" } }() } ondragover="scheduleDispatchDragOver(event)" ondragleave="scheduleDispatchDragLeave(event)" ondrop="scheduleDispatchDrop(event, this)">
+			<td class="dispatch-slot" data-user-id={ fmt.Sprintf("%d", row.Tech.ID) } data-date={ cell.Column.Date } data-hour={ func() string { if p.Period == "day" { return fmt.Sprintf("%d", cell.Column.Hour) } else { return "" } }() } ondragover={ atmoCalendarHandler(ctx, "scheduleDispatchDragOver(event)") } ondragleave={ atmoCalendarHandler(ctx, "scheduleDispatchDragLeave(event)") } ondrop={ atmoCalendarHandler(ctx, "scheduleDispatchDrop(event, this)") }>
 									for _, j := range cell.Jobs {
-										<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class={ dispatchScheduledJobClass(p.Period) } draggable="true" data-job-id={ fmt.Sprintf("%d", j.ID) } data-duration={ fmt.Sprintf("%d", j.Duration) } data-hour={ fmt.Sprintf("%d", j.Hour) } ondragstart="scheduleDispatchDrag(event)" style={ dispatchScheduledJobStyle(j.StatusColor, p.Period) } title={ dispatchScheduledJobLabel(j) } aria-label={ dispatchScheduledJobLabel(j) }>
+										<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class={ dispatchScheduledJobClass(p.Period) } draggable={ fmt.Sprintf("%t", canAdmin(ctx)) } data-job-id={ fmt.Sprintf("%d", j.ID) } data-duration={ fmt.Sprintf("%d", j.Duration) } data-hour={ fmt.Sprintf("%d", j.Hour) } ondragstart={ atmoCalendarHandler(ctx, "scheduleDispatchDrag(event)") } style={ dispatchScheduledJobStyle(j.StatusColor, p.Period) } title={ dispatchScheduledJobLabel(j) } aria-label={ dispatchScheduledJobLabel(j) }>
 											if p.Period != "month" {
 												<strong>{ j.JobType }</strong>
 												<small>{ j.Customer }</small>
@@ -397,12 +394,12 @@ templ dispatchView(p SchedulePageData) {
 
 templ mapView(p SchedulePageData) {
 	<div class="schedule-map-layout">
-		<aside class="schedule-map-list" aria-label="Jobs for selected day">
+		<aside class="schedule-map-list" aria-label="Заказы на выбранный день">
 			<header>
-				<strong>Jobs</strong>
+				<strong>Заказы</strong>
 			</header>
 			if len(p.Jobs) == 0 {
-				<p class="schedule-empty-cell">No scheduled jobs found for the selected day.</p>
+				<p class="schedule-empty-cell">На выбранный день заказов нет.</p>
 			}
 			for _, j := range p.Jobs {
 				<a href={ templ.URL(fmt.Sprintf("/jobs/%d", j.ID)) } class="schedule-map-list-card" style={ scheduleJobAccentStyle(j.StatusColor) }>
@@ -413,7 +410,7 @@ templ mapView(p SchedulePageData) {
 						<small>{ j.Address }</small>
 					}
 					if j.Lat == 0 && j.Lng == 0 {
-						<small class="schedule-map-list-muted">No map coordinates yet</small>
+						<small class="schedule-map-list-muted">Координаты пока не указаны</small>
 					}
 				</a>
 			}
@@ -421,7 +418,7 @@ templ mapView(p SchedulePageData) {
 		<div class="schedule-map-panel">
 			<div id="schedule-map" data-tile-url={ p.TileURL } class="schedule-map"></div>
 			if len(p.MapJobs) == 0 {
-				<p class="schedule-map-empty">{ p.MapEmptyMessage }</p>
+				<p class="schedule-map-empty">{ atmoMessage(p.MapEmptyMessage) }</p>
 			}
 		</div>
 	</div>

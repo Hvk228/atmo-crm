@@ -3,7 +3,7 @@ package templates
 import "fmt"
 
 templ LocationOptions(locations []SelectOption, selectedID int64) {
-	<option value="0">No location</option>
+	<option value="0">Без адреса</option>
 	for _, l := range locations {
 		<option value={ fmt.Sprintf("%d", l.Value) } selected?={ selectedID == l.Value }>{ l.Label }</option>
 	}

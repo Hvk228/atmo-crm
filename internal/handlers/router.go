@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -31,6 +32,9 @@ func New(db *pgxpool.Pool, entClient *ent.Client, sessions *services.SessionServ
 		u, err := userService.GetByID(ctx, userID)
 		if err != nil {
 			return nil, err
+		}
+		if u == nil || !u.IsActive || u.CompanyID == nil || *u.CompanyID <= 0 {
+			return nil, errors.New("active company-scoped user required")
 		}
 		info := &middleware.UserInfo{
 			ID:                 u.ID,
@@ -144,6 +148,7 @@ func New(db *pgxpool.Pool, entClient *ent.Client, sessions *services.SessionServ
 	// Authenticated routes
 	r.Group(func(r chi.Router) {
 		r.Use(authMW)
+		r.Use(middleware.AtmoAccess)
 		r.Use(middleware.ForcePasswordChange(userService))
 		r.Get("/change-password", passwordHandler.ChangePassword)
 		r.Post("/change-password", passwordHandler.ChangePassword)

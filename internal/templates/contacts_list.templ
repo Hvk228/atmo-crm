@@ -8,7 +8,7 @@ templ ContactsList(contacts []ContactRow, customerID int64, readOnly bool) {
 			<table>
 				<thead>
 					<tr>
-						<th>Name</th><th>Email</th><th>Phone</th>
+						<th>Имя</th><th>Электронная почта</th><th>Телефон</th>
 						if canManageOperational(ctx) && !readOnly {
 							<th></th>
 						}
@@ -25,12 +25,12 @@ templ ContactsList(contacts []ContactRow, customerID int64, readOnly bool) {
 									<button class="outline small customer-add-button"
 										hx-get={ templ.URL(fmt.Sprintf("/customers/%d/contacts/%d/edit", customerID, c.ID)) }
 										hx-target={ templ.SafeURL(fmt.Sprintf("#contact-%d", c.ID)) }
-										hx-swap="outerHTML">Edit</button>
+										hx-swap="outerHTML">Изменить</button>
 									<button class="outline contrast small customer-add-button"
 										hx-post={ templ.URL(fmt.Sprintf("/customers/%d/contacts/%d/delete", customerID, c.ID)) }
-										hx-confirm="Delete this contact?"
+										hx-confirm="Удалить этот контакт?"
 										hx-target="#contacts-section"
-										hx-swap="outerHTML">Del</button>
+										hx-swap="outerHTML">Удалить</button>
 								</td>
 							}
 						</tr>
@@ -41,7 +41,7 @@ templ ContactsList(contacts []ContactRow, customerID int64, readOnly bool) {
 		if canManageOperational(ctx) && !readOnly {
 			<button hx-get={ templ.URL(fmt.Sprintf("/customers/%d/contacts/new", customerID)) }
 				hx-target="#contact-form-wrap"
-				hx-swap="innerHTML" class="outline small customer-add-button">+ Add Contact</button>
+				hx-swap="innerHTML" class="outline small customer-add-button">+ Добавить контакт</button>
 		}
 		<div id="contact-form-wrap"></div>
 	</div>
@@ -59,7 +59,7 @@ templ ContactsListCompact(contacts []ContactRow, customerID int64, readOnly bool
 		if canManageOperational(ctx) && !readOnly {
 			<button hx-get={ templ.URL(fmt.Sprintf("/customers/%d/contacts/new?compact=1", customerID)) }
 				hx-target="#contact-form-wrap"
-				hx-swap="innerHTML" class="outline small customer-add-button">+ Add Contact</button>
+				hx-swap="innerHTML" class="outline small customer-add-button">+ Добавить контакт</button>
 		}
 		<div id="contact-form-wrap"></div>
 	</div>

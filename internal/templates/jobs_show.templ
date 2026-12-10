@@ -1,210 +1,117 @@
 package templates
 
 import "fmt"
+import "github.com/freefsm-project/freefsm/internal/services"
 
 templ JobShow(p JobDetail) {
-	@Layout("Job - "+p.JobType) {
+	@Layout("Заказ — "+p.JobType) {
 		<div class="work-item-detail">
-		if p.ArchivedAt == "" {
-			<div class="work-item-detail-actions">
-				<div class="work-item-detail-action-group">
-					if canManageOperational(ctx) {
-						<a href={ templ.URL(fmt.Sprintf("/jobs/%d/edit", p.ID)) } role="button" class="outline" aria-label={ fmt.Sprintf("Edit %s", p.JobType) }>Edit</a>
-						<form action={ templ.URL(fmt.Sprintf("/jobs/%d/create-invoice", p.ID)) } method="post">
-							<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-							<button>Create Invoice</button>
-						</form>
-						<form action={ templ.URL(fmt.Sprintf("/jobs/%d/create-estimate", p.ID)) } method="post" hx-confirm="Create an estimate from this job?">
-							<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-							<button>Create Estimate</button>
-						</form>
-						<form action={ templ.URL(fmt.Sprintf("/jobs/%d/create-next-occurrence", p.ID)) } method="post">
-							<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-							<button type="submit">Create Next Occurrence</button>
-						</form>
-						<form action={ templ.URL(fmt.Sprintf("/jobs/%d/delete", p.ID)) } method="post" hx-confirm="Delete this job?">
-							<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-							<button class="outline contrast" aria-label={ fmt.Sprintf("Delete %s", p.JobType) }>Delete</button>
-						</form>
-					}
-					if !p.ActiveTimeEntryOnJob && !p.ActiveTimeEntryElsewhere {
-						<form action={ templ.URL(fmt.Sprintf("/jobs/%d/clock-in", p.ID)) } method="post">
-							<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-							<button type="submit">Clock In to Job</button>
-						</form>
+			if canManageOperational(ctx) && p.ArchivedAt == "" {
+				<div class="work-item-detail-actions"><a href={ templ.URL(fmt.Sprintf("/jobs/%d/edit", p.ID)) } role="button" class="outline">Редактировать заказ</a></div>
+			}
+			if p.ArchivedAt != "" {
+				<div class="work-item-detail-archive-banner"><span>Заказ в архиве с { p.ArchivedAt }</span>
+					if canAdmin(ctx) {
+						<form action={ templ.URL(fmt.Sprintf("/jobs/%d/restore", p.ID)) } method="post"><input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/><button type="submit" class="outline">Восстановить</button></form>
 					}
 				</div>
-			</div>
-		}
-		if p.ArchivedAt != "" {
-			<div class="work-item-detail-archive-banner">
-				<span>Archived on { p.ArchivedAt }</span>
-				if canAdmin(ctx) {
-					<form action={ templ.URL(fmt.Sprintf("/jobs/%d/restore", p.ID)) } method="post">
-						<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-						<button type="submit" class="outline">Restore</button>
-					</form>
-				}
-			</div>
-		}
-		if p.ArchivedAt == "" && p.ActiveTimeEntryOnJob {
-			<article class="work-item-detail-clock-card">
-				<header><strong>You are clocked in to this job</strong></header>
-				<p>Clocked in at <strong>{ p.ActiveTimeEntryClockIn }</strong>. Current duration: <strong>{ p.ActiveTimeEntryDuration }</strong>.</p>
-				<form action={ templ.URL(fmt.Sprintf("/jobs/%d/clock-out", p.ID)) } method="post">
-					<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-					<button type="submit">Clock Out</button>
-				</form>
-			</article>
-		} else if p.ArchivedAt == "" && p.ActiveTimeEntryElsewhere {
-			<article class="work-item-detail-clock-card">
-				<header><strong>Active clock-in on another job</strong></header>
-				<p>{ p.ActiveTimeEntryMessage }</p>
-			</article>
-		}
-		if len(p.Tags) > 0 || true {
-			@TagWidget(TagWidgetData{BaseURL: fmt.Sprintf("/jobs/%d", p.ID), Tags: p.Tags, AllTags: p.AllTags, ReadOnly: p.ArchivedAt != ""})
-		}
-		if p.Subtitle != "" {
-			<p class="work-item-detail-subtitle"><em>{ p.Subtitle }</em></p>
-		}
-		if len(p.CustomFields) > 0 {
-			@CustomFieldsWidget(CustomFieldsWidgetData{Fields: p.CustomFields})
-		}
-		<table class="work-item-detail-meta">
-			<tbody>
-				<tr><th>Customer</th><td><a href={ templ.URL(fmt.Sprintf("/customers/%d", p.CustomerID)) }>{ p.Customer }</a></td></tr>
-				<tr><th>Status</th><td>@JobStatusControl(p)</td></tr>
-				if canManageOperational(ctx) {
-					<tr><th>Billing Type</th><td>{ p.BillingType }</td></tr>
-				}
-				if p.ProjectName != "" {
-					<tr><th>Project</th><td>{ p.ProjectName }</td></tr>
-				}
-				if p.LocationName != "" {
-					<tr><th>Location</th><td>
-						{ p.LocationName }
-						if p.LocationAddress != "" {
-							<br/>{ p.LocationAddress }
-						}
-					</td></tr>
-				}
-				if p.ContactName != "" {
-					<tr><th>Contact</th><td>{ p.ContactName }</td></tr>
-				}
-				if p.StartTimeDisplay != "" {
-					<tr><th>Start Time</th><td>{ p.StartTimeDisplay }</td></tr>
-				}
-				if p.EndTimeDisplay != "" {
-					<tr><th>End Time</th><td>{ p.EndTimeDisplay }</td></tr>
-				}
-				if p.DueDateDisplay != "" {
-					<tr><th>Due Date</th><td>{ p.DueDateDisplay }</td></tr>
-				}
-			</tbody>
-		</table>
-		if len(p.Visits) > 0 {
-			<h3>Visits</h3>
-			<table>
-				<thead><tr><th>Date</th><th>Start</th><th>End</th><th>Notes</th></tr></thead>
-				<tbody>
-					for _, v := range p.Visits {
-						<tr>
-							<td>{ v.Date }</td>
-							<td>{ v.StartTime }</td>
-							<td>{ v.EndTime }</td>
-							<td>{ v.Notes }</td>
-						</tr>
-					}
-				</tbody>
-			</table>
-		}
-		if len(p.Assignments) > 0 {
-			<h3>Assignments</h3>
-			<table>
-				<thead><tr><th>Name</th><th>Role</th></tr></thead>
-				<tbody>
-					for _, a := range p.Assignments {
-						<tr>
-							<td>{ a.Name }</td>
-							<td>{ a.Role }</td>
-						</tr>
-					}
-				</tbody>
-			</table>
-		}
-		if p.Notes != "" {
-			<h3>Notes</h3>
-			<p>{ p.Notes }</p>
-		}
-		if p.TechNotes != "" {
-			<h3>Tech Notes</h3>
-			<p>{ p.TechNotes }</p>
-		}
-		if len(p.Subtasks) > 0 {
-			@JobSubtasks(p)
-		}
-		if canManageOperational(ctx) && len(p.LineItems) > 0 {
-			<h3>Line Items</h3>
-			<table>
-				<thead>
-					<tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>
-				</thead>
-				<tbody>
-					for _, li := range p.LineItems {
-						<tr>
-							<td>{ li.Title }</td>
-							<td>{ fmt.Sprintf("%g", li.Quantity) }</td>
-							<td>{ fmt.Sprintf("$%.2f", li.UnitPrice) }</td>
-							<td>{ fmt.Sprintf("$%.2f", lineItemTotal(li)) }</td>
-						</tr>
-					}
-				</tbody>
-			</table>
-		}
-		if p.ArchivedAt != "" {
-			<div hx-get={ templ.URL(fmt.Sprintf("/jobs/%d/comments?read_only=1", p.ID)) } hx-trigger="load" hx-swap="innerHTML">
-				<p>Loading comments...</p>
-			</div>
-		} else {
-			<div hx-get={ templ.URL(fmt.Sprintf("/jobs/%d/comments", p.ID)) } hx-trigger="load" hx-swap="innerHTML">
-				<p>Loading comments...</p>
-			</div>
-		}
-		<div class="files-card">
-			if p.ArchivedAt == "" {
-				@FileUploadWidget("job", p.ID, fmt.Sprintf("/jobs/%d", p.ID))
 			}
-			@FileList(p.FileList)
-		</div>
-		<div hx-get={ templ.URL(fmt.Sprintf("/jobs/%d/activity", p.ID)) } hx-trigger="load" hx-swap="innerHTML">
-			<p>Loading activity...</p>
-		</div>
-		<p class="work-item-detail-back"><a href="/jobs">&larr; Back to Jobs</a></p>
+			<table class="work-item-detail-meta"><tbody>
+				<tr><th>Клиент</th><td>{ atmoJobValue(p.Customer) }</td></tr>
+				<tr><th>Телефон клиента</th><td>{ atmoJobValue(p.CustomerPhone) }</td></tr>
+				<tr><th>Полный адрес</th><td>{ atmoJobValue(p.LocationAddress) }</td></tr>
+				if p.ContactName != "" {
+					<tr><th>Контакт на месте</th><td>{ p.ContactName }</td></tr>
+				}
+				<tr><th>Услуга</th><td>{ atmoJobValue(p.JobType) }</td></tr>
+				<tr><th>Описание проблемы</th><td style="white-space: pre-wrap">{ atmoJobProblem(p) }</td></tr>
+				<tr><th>Дата и время выезда</th><td>{ atmoJobValue(p.StartTimeDisplay) }</td></tr>
+				<tr><th>Назначенный мастер</th><td>{ atmoJobTechnicians(p.Assignments) }</td></tr>
+				<tr><th>Стоимость заказа</th><td>{ atmoJobCostDisplay(p.LineItems) }</td></tr>
+				<tr><th>Статус</th><td>@JobStatusControl(p)</td></tr>
+			</tbody></table>
+			if p.TechNotes != "" {
+				<h3>Комментарий к заказу</h3><p style="white-space: pre-wrap">{ p.TechNotes }</p>
+			}
+			if canManageOperational(ctx) {
+				if len(p.LineItems) > 0 {
+					<details><summary>Состав и стоимость заказа</summary>@AtmoJobLineItems(p.LineItems)</details>
+				}
+				if len(p.CustomFields) > 0 {
+					<details><summary>Дополнительные поля</summary>@CustomFieldsWidget(CustomFieldsWidgetData{Fields: p.CustomFields})</details>
+				}
+				if p.ProjectName != "" || p.AssetName != "" || len(p.Visits) > 0 || len(p.Subtasks) > 0 {
+					<details><summary>Дополнительные данные заказа</summary>
+						if p.ProjectName != "" {
+							<p>Проект: { p.ProjectName }</p>
+						}
+						if p.AssetName != "" {
+							<p>Оборудование: { p.AssetName }</p>
+						}
+						if len(p.Visits) > 0 {
+							<h3>Визиты</h3><table><thead><tr><th>Дата</th><th>Начало</th><th>Окончание</th><th>Примечания</th></tr></thead><tbody>
+								for _, v := range p.Visits {
+									<tr><td>{ v.Date }</td><td>{ v.StartTime }</td><td>{ v.EndTime }</td><td>{ v.Notes }</td></tr>
+								}
+							</tbody></table>
+						}
+						if len(p.Subtasks) > 0 {
+							@JobSubtasks(p)
+						}
+					</details>
+				}
+				if p.ArchivedAt == "" && canAdmin(ctx) {
+					<details><summary>Другие действия</summary>
+						<form action={ templ.URL(fmt.Sprintf("/jobs/%d/create-invoice", p.ID)) } method="post"><input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/><button class="outline">Создать счёт</button></form>
+						<form action={ templ.URL(fmt.Sprintf("/jobs/%d/create-estimate", p.ID)) } method="post" hx-confirm="Создать смету по этому заказу?"><input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/><button class="outline">Создать смету</button></form>
+						<form action={ templ.URL(fmt.Sprintf("/jobs/%d/create-next-occurrence", p.ID)) } method="post"><input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/><button class="outline">Повторить заказ</button></form>
+						<form action={ templ.URL(fmt.Sprintf("/jobs/%d/delete", p.ID)) } method="post" hx-confirm="Переместить заказ в архив?"><input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/><button class="outline contrast">В архив</button></form>
+					</details>
+				}
+			}
+			<h3>Комментарии</h3>
+			if p.ArchivedAt != "" || !canManageOperational(ctx) {
+				<div hx-get={ templ.URL(fmt.Sprintf("/jobs/%d/comments?read_only=1", p.ID)) } hx-trigger="load" hx-swap="innerHTML"><p>Загрузка комментариев…</p></div>
+			} else {
+				<div hx-get={ templ.URL(fmt.Sprintf("/jobs/%d/comments", p.ID)) } hx-trigger="load" hx-swap="innerHTML"><p>Загрузка комментариев…</p></div>
+			}
+			if canManageOperational(ctx) {
+				<details><summary>Файлы и история</summary>
+					<div class="files-card">
+						if p.ArchivedAt == "" && canAdmin(ctx) {
+							@FileUploadWidget("job", p.ID, fmt.Sprintf("/jobs/%d", p.ID))
+						}
+						@FileList(p.FileList)
+					</div>
+					<div hx-get={ templ.URL(fmt.Sprintf("/jobs/%d/activity", p.ID)) } hx-trigger="load" hx-swap="innerHTML"><p>Загрузка истории…</p></div>
+				</details>
+			}
+			<p class="work-item-detail-back"><a href="/jobs">← К заказам</a></p>
 		</div>
 	}
 }
 
+templ AtmoJobLineItems(items []services.LineItem) {
+	<table><thead><tr><th>Услуга / позиция</th><th>Количество</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>
+		for _, li := range items {
+			<tr><td>{ li.Title }</td><td>{ fmt.Sprintf("%g", li.Quantity) }</td><td>{ fmt.Sprintf("%.2f ₽", li.UnitPrice) }</td><td>{ atmoJobLineAmount(li) }</td></tr>
+		}
+	</tbody></table>
+}
+
 templ JobStatusControl(p JobDetail) {
-	if p.ArchivedAt == "" {
+	if p.ArchivedAt == "" && len(p.Statuses) > 1 {
 		<form action={ templ.URL(fmt.Sprintf("/jobs/%d/status", p.ID)) } method="post" class="job-status-form">
 			<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
-			<select
-				name="status_id"
-				class="job-status-select"
-				style={ badgeStyle(p.StatusColor) }
-				hx-post={ templ.URL(fmt.Sprintf("/jobs/%d/status", p.ID)) }
-				hx-trigger="change"
-				hx-target="closest td"
-				hx-swap="innerHTML"
-				hx-include="closest form"
-			>
+			<select name="status_id" aria-label="Статус заказа" class="job-status-select" style={ badgeStyle(p.StatusColor) }
+				hx-post={ templ.URL(fmt.Sprintf("/jobs/%d/status", p.ID)) } hx-trigger="change" hx-target="closest td" hx-swap="innerHTML" hx-include="closest form">
 				for _, s := range p.Statuses {
 					<option value={ fmt.Sprintf("%d", s.Value) } selected?={ p.StatusID == s.Value }>{ s.Label }</option>
 				}
 			</select>
+			<button type="submit" class="outline small">Сохранить статус</button>
 		</form>
 	} else {
-		<span class="status-badge" style={ badgeStyle(p.StatusColor) }>{ p.StatusName }</span>
+		<span class="status-badge" style={ badgeStyle(p.StatusColor) }>{ atmoJobValue(p.StatusName) }</span>
 	}
 }

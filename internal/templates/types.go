@@ -447,12 +447,16 @@ type JobRow struct {
 	StatusColor string
 	StartTime   string
 	BillingType string
+	Technician  string
+	Cost        string
 }
 
 type JobDetail struct {
 	ID                       int64
 	CustomerID               int64
 	Customer                 string
+	CustomerPhone            string
+	CostEditable             bool
 	ProjectID                int64
 	ProjectName              string
 	LocationID               int64
@@ -515,6 +519,8 @@ type JobFormPageData struct {
 	Job                     *JobDetail
 	Errors                  map[string]string
 	Customers               []SelectOption
+	CustomerInfoJSON        string
+	Contacts                []SelectOption
 	Projects                []SelectOption
 	Locations               []SelectOption
 	Assets                  []SelectOption

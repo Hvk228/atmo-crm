@@ -56,10 +56,17 @@ func Auth(sessions *services.SessionService, userFn UserProvider) func(http.Hand
 			}
 
 			user, err := userFn(r.Context(), userID)
-			if err == nil {
-				ctx := context.WithValue(r.Context(), UserKey, user)
-				r = r.WithContext(ctx)
+			if err != nil || user == nil || user.ID != userID || user.ID <= 0 || user.CompanyID <= 0 {
+				http.SetCookie(w, &http.Cookie{Name: "session", Value: "", Path: "/", MaxAge: -1})
+				if r.Method == http.MethodGet {
+					http.Redirect(w, r, "/login", http.StatusSeeOther)
+				} else {
+					http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				}
+				return
 			}
+			ctx := context.WithValue(r.Context(), UserKey, user)
+			r = r.WithContext(ctx)
 
 			next.ServeHTTP(w, r)
 		})

@@ -50,7 +50,12 @@ func (h *CustomerHandler) List(w http.ResponseWriter, r *http.Request) {
 	search := r.URL.Query().Get("search")
 	status := r.URL.Query().Get("status")
 
-	customers, total, err := h.svc.List(r.Context(), search, status, page, perPage)
+	u, ok := middleware.UserFromContext(r.Context())
+	if !ok || u == nil {
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
+		return
+	}
+	customers, total, err := h.svc.ListForCompany(r.Context(), u.CompanyID, search, status, page, perPage)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -112,6 +117,8 @@ func (h *CustomerHandler) Show(w http.ResponseWriter, r *http.Request) {
 	var customerSettlement settlement.CustomerSettlement
 	if isAdminOrDispatcher(u) {
 		jobs, _ = h.jobSvc.ListByCustomer(r.Context(), c.ID, 10)
+	}
+	if u.Role == "admin" {
 		estimates, _ = h.estimateSvc.ListByCustomer(r.Context(), c.ID, 10)
 		invoices, _ = h.invoiceSvc.ListByCustomer(r.Context(), c.ID, 10)
 		allInvoices, queryErr := h.invoiceSvc.ListByCustomer(r.Context(), c.ID, 0)

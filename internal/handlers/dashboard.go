@@ -23,11 +23,23 @@ func NewDashboardHandler(dashboardSvc *services.DashboardService, timeEntrySvc *
 }
 
 func (h *DashboardHandler) Index(w http.ResponseWriter, r *http.Request) {
+	user, ok := middleware.UserFromContext(r.Context())
+	if !ok || user == nil || user.ID <= 0 || user.CompanyID <= 0 {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if user.Role != "admin" {
+		if user.Role == "dispatcher" || user.Role == "tech" || user.Role == "technician" {
+			http.Redirect(w, r, "/jobs", http.StatusSeeOther)
+		} else {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+		}
+		return
+	}
 	loc := middleware.CompanyLocation(r.Context())
 	clockWidget := templates.ClockWidgetData{}
-	user, _ := middleware.UserFromContext(r.Context())
 	stats := services.DashboardStats{}
-	if isAdminOrDispatcher(user) {
+	if user.Role == "admin" {
 		var err error
 		stats, err = h.dashboardSvc.Stats(r.Context(), user.CompanyID, loc, middleware.CompanyFromContext(r.Context()))
 		if err != nil {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/freefsm-project/freefsm/internal/ent"
 	"github.com/freefsm-project/freefsm/internal/objectref"
 )
 
@@ -23,6 +24,11 @@ func TestPolicyServiceCanAccessObjectDirectoryGate(t *testing.T) {
 			activeJob: true, archivedJob: false, item: true, errorJob: true,
 		},
 		Errors: map[objectref.Ref]error{errorJob: errors.New("directory unavailable")},
+	}
+	companyID := int64(7)
+	objects.TargetCompanyIDs = map[objectref.Ref]*int64{}
+	for ref := range objects.Any {
+		objects.TargetCompanyIDs[ref] = &companyID
 	}
 	svc := NewPolicyService(nil, objects)
 	ctx := context.Background()
@@ -55,7 +61,10 @@ func TestPolicyServiceCanAccessObjectDirectoryGate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := svc.CanAccessObject(ctx, 1, tt.role, tt.ref, tt.action); got != tt.want {
+			if got := func() bool {
+				svc.users = atmoPolicyUser{&ent.User{ID: 1, CompanyID: &companyID, Role: tt.role, IsActive: true}}
+				return svc.CanAccessObject(ctx, 1, tt.role, tt.ref, tt.action)
+			}(); got != tt.want {
 				t.Fatalf("CanAccessObject() = %v, want %v", got, tt.want)
 			}
 		})
@@ -79,3 +88,7 @@ func TestPolicyRoleAllowsTechnicianAliases(t *testing.T) {
 		}
 	}
 }
+
+type atmoPolicyUser struct{ user *ent.User }
+
+func (f atmoPolicyUser) Get(context.Context, int64) (*ent.User, error) { return f.user, nil }

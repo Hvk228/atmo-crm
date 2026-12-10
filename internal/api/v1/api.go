@@ -107,15 +107,16 @@ func New(deps Dependencies) http.Handler {
 	r.With(loginRateLimit(loginLimiter)).Post("/session", h.login)
 	r.Group(func(r chi.Router) {
 		r.Use(h.bearerAuth)
+		r.Use(h.roleAccess)
 		r.Delete("/session", h.logout)
 		r.Get("/me", h.me)
 		r.Get("/jobs", h.listJobs)
 		r.Get("/jobs/{id}", h.getJob)
 		r.Post("/jobs/{id}/status", h.updateJobStatus)
-		r.Get("/time-entries/active", h.activeTimeEntry)
-		r.Post("/jobs/{id}/clock-in", h.clockIn)
-		r.Post("/time-entries/clock-out", h.clockOut)
-		r.Patch("/jobs/{id}/subtasks/{index}", h.updateSubtask)
+		r.With(h.managerOnly).Get("/time-entries/active", h.activeTimeEntry)
+		r.With(h.managerOnly).Post("/jobs/{id}/clock-in", h.clockIn)
+		r.With(h.managerOnly).Post("/time-entries/clock-out", h.clockOut)
+		r.With(h.managerOnly).Patch("/jobs/{id}/subtasks/{index}", h.updateSubtask)
 	})
 	return r
 }

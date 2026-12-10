@@ -52,7 +52,7 @@ func (h *CommentHandler) List(objectType objectref.Type) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		readOnly := r.URL.Query().Get("read_only") == "1"
+		readOnly := r.URL.Query().Get("read_only") == "1" || !isAdminOrDispatcher(u)
 		hideTitle := r.URL.Query().Get("hide_title") == "1"
 		rows := make([]templates.CommentRow, len(comments))
 		authorIDs := make([]int64, len(comments))
@@ -74,7 +74,7 @@ func (h *CommentHandler) List(objectType objectref.Type) http.HandlerFunc {
 				authorName = name
 			}
 
-			canDelete := u.ID == c.AuthorID || isAdminOrDispatcher(u)
+			canDelete := u.Role == "admin"
 
 			rows[i] = templates.CommentRow{
 				ID:        c.ID,

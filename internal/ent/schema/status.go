@@ -37,7 +37,7 @@ func (Status) Fields() []ent.Field {
 		field.String("color").Default("#6B7280"),
 		field.Int("sort_order").Default(0),
 		field.String("category_key").NotEmpty().Validate(func(v string) error {
-			for _, key := range []string{"job:new", "job:travel_time", "job:in_progress", "job:pending", "job:completed", "job:canceled", "project:new", "project:in_progress", "project:pending", "project:completed", "project:canceled", "estimate:draft", "estimate:estimate", "estimate:sent", "estimate:accepted", "estimate:rejected", "estimate:completed", "invoice:draft", "invoice:invoiced", "invoice:sent", "invoice:partially_paid", "invoice:paid", "invoice:void"} {
+			for _, key := range []string{"job:new", "job:assigned", "job:accepted", "job:on_site", "job:rejected", "job:travel_time", "job:in_progress", "job:pending", "job:completed", "job:canceled", "project:new", "project:in_progress", "project:pending", "project:completed", "project:canceled", "estimate:draft", "estimate:estimate", "estimate:sent", "estimate:accepted", "estimate:rejected", "estimate:completed", "invoice:draft", "invoice:invoiced", "invoice:sent", "invoice:partially_paid", "invoice:paid", "invoice:void"} {
 				if v == key {
 					return nil
 				}

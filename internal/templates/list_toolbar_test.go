@@ -53,8 +53,8 @@ func TestAssetListContentSynchronizesToolbarAndResults(t *testing.T) {
 		`id="asset-list-content"`,
 		`class="focused-list-actions"`,
 		`New Asset`,
-		`Filter`,
-		`aria-label="2 active filters"`,
+		`Фильтр`,
+		`aria-label="Активных фильтров: 2"`,
 		`name="customer_id" value="42"`,
 		`name="search" value="lathe"`,
 		`name="asset_type_id" value="3"`,
@@ -82,7 +82,7 @@ func TestAssetListContentSynchronizesToolbarAndResults(t *testing.T) {
 	if strings.Contains(html, `hx-get="/assets?customer_id=42&amp;search=`) {
 		t.Error("Clear HTMX URL duplicates the included browser search value")
 	}
-	if strings.Index(html, "New Asset") > strings.Index(html, "Filter") {
+	if strings.Index(html, "New Asset") > strings.Index(html, "Фильтр") {
 		t.Error("New action must precede Filter")
 	}
 }
@@ -131,8 +131,8 @@ func TestListContentRendersFilterControls(t *testing.T) {
 				t.Fatal("rendered list content missing focused filter form")
 			}
 			panel := html[panelClass : panelClass+formEnd]
-			apply := strings.Index(panel, ">Apply</button>")
-			clear := strings.Index(panel, ">Clear</a>")
+			apply := strings.Index(panel, ">Применить</button>")
+			clear := strings.Index(panel, ">Сбросить</a>")
 			if apply < 0 || clear < 0 {
 				t.Fatal("focused filter form missing Apply or Clear action")
 			}

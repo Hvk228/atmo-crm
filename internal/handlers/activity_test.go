@@ -152,7 +152,7 @@ func TestEmbeddedTypeActivityIsBoundedResolvedOnceAndAlwaysFragment(t *testing.T
 	if strings.Contains(body, "<html") || strings.Contains(body, "Page ") || strings.Contains(body, "entries)") {
 		t.Fatalf("embedded endpoint rendered a page or totals: %s", body)
 	}
-	if !strings.Contains(body, `href="/activity?type=customer"`) || !strings.Contains(body, "View all activity") {
+	if !strings.Contains(body, `href="/activity?type=customer"`) || !strings.Contains(body, "Вся история действий") {
 		t.Fatalf("safe view-all filter missing: %s", body)
 	}
 }
@@ -218,7 +218,7 @@ func TestTechnicianScheduleUsesScheduleScopeAndHasNoViewAllLink(t *testing.T) {
 	if !ok || scope.ViewerID != 1 || scope.ViewerRole != "tech" {
 		t.Fatalf("schedule scope = %#v", lister.requests[0].Scope)
 	}
-	if strings.Contains(recorder.Body.String(), "View all activity") {
+	if strings.Contains(recorder.Body.String(), "Вся история действий") {
 		t.Fatalf("technician schedule exposed view-all link: %s", recorder.Body.String())
 	}
 }

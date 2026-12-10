@@ -25,37 +25,40 @@ import (
 )
 
 type JobHandler struct {
-	svc              *services.JobService
-	custSvc          *services.CustomerService
-	statusSvc        *services.StatusService
-	projectSvc       *services.ProjectService
-	locSvc           *services.LocationService
-	contactSvc       *services.CustomerContactService
-	tagSvc           *services.TagService
-	tagLinkSvc       *services.TagLinkService
-	defSvc           *services.CustomFieldDefinitionService
-	assetSvc         *services.AssetService
-	assetTypeSvc     *services.AssetTypeService
-	assetStatSvc     *services.AssetStatusService
-	fileSvc          *services.FileService
-	activitySvc      *services.ActivityService
-	userSvc          *services.UserService
-	policySvc        *services.PolicyService
-	timeEntrySvc     *services.TimeEntryService
-	statusflow       *statusflow.Service
-	createJob        func(context.Context, int64, services.JobCreateParams) (*ent.Job, error)
-	updateJob        func(context.Context, int64, int64, services.JobUpdateParams) (*ent.Job, error)
-	createNext       func(context.Context, int64, int64, time.Time) (*ent.Job, error)
-	canUpdateJob     func(context.Context, int64, string, int64) bool
-	getJobForCompany func(context.Context, int64, int64) (*ent.Job, error)
-	newJobFormData   func(context.Context, int64, int64) templates.JobFormPageData
-	editJobFormData  func(context.Context, int64, *ent.Job) (templates.JobFormPageData, error)
+	svc                *services.JobService
+	custSvc            *services.CustomerService
+	statusSvc          *services.StatusService
+	projectSvc         *services.ProjectService
+	locSvc             *services.LocationService
+	contactSvc         *services.CustomerContactService
+	tagSvc             *services.TagService
+	tagLinkSvc         *services.TagLinkService
+	defSvc             *services.CustomFieldDefinitionService
+	assetSvc           *services.AssetService
+	assetTypeSvc       *services.AssetTypeService
+	assetStatSvc       *services.AssetStatusService
+	fileSvc            *services.FileService
+	activitySvc        *services.ActivityService
+	userSvc            *services.UserService
+	policySvc          *services.PolicyService
+	timeEntrySvc       *services.TimeEntryService
+	statusflow         *statusflow.Service
+	createJob          func(context.Context, int64, services.JobCreateParams) (*ent.Job, error)
+	updateJob          func(context.Context, int64, int64, services.JobUpdateParams) (*ent.Job, error)
+	createNext         func(context.Context, int64, int64, time.Time) (*ent.Job, error)
+	canUpdateJob       func(context.Context, int64, string, int64) bool
+	canChangeJobStatus func(context.Context, int64, string, int64) bool
+	transitionJob      func(context.Context, statusflow.Actor, int64, int64) error
+	getJobForCompany   func(context.Context, int64, int64) (*ent.Job, error)
+	newJobFormData     func(context.Context, int64, int64) templates.JobFormPageData
+	editJobFormData    func(context.Context, int64, *ent.Job) (templates.JobFormPageData, error)
 }
 
 func NewJobHandler(svc *services.JobService, custSvc *services.CustomerService, statusSvc *services.StatusService, projectSvc *services.ProjectService, locSvc *services.LocationService, contactSvc *services.CustomerContactService, tagSvc *services.TagService, tagLinkSvc *services.TagLinkService, defSvc *services.CustomFieldDefinitionService, assetSvc *services.AssetService, assetTypeSvc *services.AssetTypeService, assetStatSvc *services.AssetStatusService, fileSvc *services.FileService, activitySvc *services.ActivityService, userSvc *services.UserService, policySvc *services.PolicyService, timeEntrySvc *services.TimeEntryService) *JobHandler {
 	h := &JobHandler{svc: svc, custSvc: custSvc, statusSvc: statusSvc, projectSvc: projectSvc, locSvc: locSvc, contactSvc: contactSvc, tagSvc: tagSvc, tagLinkSvc: tagLinkSvc, defSvc: defSvc, assetSvc: assetSvc, assetTypeSvc: assetTypeSvc, assetStatSvc: assetStatSvc, fileSvc: fileSvc, activitySvc: activitySvc, userSvc: userSvc, policySvc: policySvc, timeEntrySvc: timeEntrySvc, createJob: svc.Create, updateJob: svc.Update, createNext: svc.CreateNextOccurrence, getJobForCompany: svc.GetByIDForCompany, canUpdateJob: func(ctx context.Context, userID int64, role string, jobID int64) bool {
 		return policySvc.CanAccessObject(ctx, userID, role, objectref.New(objectref.TypeJob, jobID), policyUpdate)
 	}}
+	h.canChangeJobStatus = policySvc.CanChangeJobStatus
 	h.newJobFormData = h.newJobForm
 	h.editJobFormData = func(ctx context.Context, companyID int64, job *ent.Job) (templates.JobFormPageData, error) {
 		return h.formDataFromJob(ctx, companyID, job, h.statusesForSelect(ctx))
@@ -77,28 +80,46 @@ func (h *JobHandler) List(w http.ResponseWriter, r *http.Request) {
 	var jobs []*ent.Job
 	var total int
 	var err error
-	if isAdminOrDispatcher(u) && customerID > 0 {
-		jobs, total, err = h.svc.ListForCustomer(r.Context(), customerID, search, statusID, page, perPage)
-	} else if isAdminOrDispatcher(u) {
-		jobs, total, err = h.svc.List(r.Context(), search, statusID, page, perPage)
-	} else if u != nil {
-		jobs, total, err = h.svc.ListAssigned(r.Context(), u.ID, search, statusID, page, perPage)
-	} else {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	if u == nil || u.CompanyID <= 0 {
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
 		return
 	}
+	assignedUserID := int64(0)
+	if !isAdminOrDispatcher(u) {
+		assignedUserID = u.ID
+		customerID = 0
+	}
+	jobs, total, err = h.svc.ListForCompany(r.Context(), u.CompanyID, assignedUserID, customerID, search, statusID, page, perPage)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
 
 	statuses := h.statusesForSelect(r.Context())
-	customers, _ := h.custSvc.ListAll(r.Context())
+	customers, _ := h.custSvc.ListAllForCompany(r.Context(), u.CompanyID)
 	custMap := customerMap(customers)
 
 	rows := make([]templates.JobRow, len(jobs))
 	for i, j := range jobs {
 		rows[i] = jobRow(r.Context(), j, statuses, custMap)
+		assignments, assignmentErr := h.svc.Assignments(r.Context(), j.ID)
+		if assignmentErr != nil {
+			internalServerError(w, r, "load job assignments", assignmentErr)
+			return
+		}
+		if len(assignments) == 0 {
+			assignments = services.ParseAssignments(j.Assignments)
+		}
+		names := make([]string, 0, len(assignments))
+		for _, a := range assignments {
+			if a.Name != "" {
+				names = append(names, a.Name)
+			}
+		}
+		rows[i].Technician = strings.Join(names, ", ")
+		if rows[i].Technician == "" {
+			rows[i].Technician = "Не назначен"
+		}
 	}
 
 	data := templates.JobListPageData{
@@ -128,11 +149,11 @@ func (h *JobHandler) Show(w http.ResponseWriter, r *http.Request) {
 	}
 	u, ok := middleware.UserFromContext(r.Context())
 	if !ok || u == nil {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
 		return
 	}
 	if !h.policySvc.CanAccessObject(r.Context(), u.ID, u.Role, objectref.New(objectref.TypeJob, id), policyRead) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		http.Error(w, "Недостаточно прав", http.StatusForbidden)
 		return
 	}
 	j, err := h.svc.GetByID(r.Context(), id)
@@ -143,10 +164,14 @@ func (h *JobHandler) Show(w http.ResponseWriter, r *http.Request) {
 	statuses := h.statusesForSelect(r.Context())
 	d := jobToDetail(r.Context(), j, statuses)
 	d.NextOccurrenceStart = time.Now().In(middleware.CompanyLocation(r.Context())).Format("2006-01-02T15:04")
+	customerInCompany := false
 	if j.CustomerID > 0 {
 		customer, _ := h.custSvc.GetByID(r.Context(), j.CustomerID)
-		if customer != nil {
+		if customer != nil && customer.CompanyID != nil && *customer.CompanyID == u.CompanyID {
+			customerInCompany = true
 			d.Customer = customer.DisplayName
+			d.CustomerPhone = customer.Phone
+			d.LocationAddress = atmoCustomerAddress(customer)
 		}
 	}
 	d.LineItems = h.svc.LineItems(j)
@@ -157,61 +182,49 @@ func (h *JobHandler) Show(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Assignments = assignments
 	d.Subtasks = services.ParseSubtasks(j.Subtasks)
-	tags, _ := h.tagLinkSvc.ListForObject(r.Context(), u.CompanyID, objectref.New(objectref.TypeJob, j.ID))
-	var allTags []*ent.Tag
 	if isAdminOrDispatcher(u) {
-		allTags, _ = h.tagSvc.ListAll(r.Context(), u.CompanyID)
-	}
-	d.Tags = tagsToRows(tags)
-	d.AllTags = tagsToRows(allTags)
-	if j.ProjectID != nil && *j.ProjectID > 0 {
-		project, _ := h.projectSvc.GetByID(r.Context(), *j.ProjectID)
-		if project != nil && project.DeletedAt == nil {
-			d.ProjectName = project.Name
+		tags, _ := h.tagLinkSvc.ListForObject(r.Context(), u.CompanyID, objectref.New(objectref.TypeJob, j.ID))
+		var allTags []*ent.Tag
+		if isAdminOrDispatcher(u) {
+			allTags, _ = h.tagSvc.ListAll(r.Context(), u.CompanyID)
+		}
+		d.Tags = tagsToRows(tags)
+		d.AllTags = tagsToRows(allTags)
+		if j.ProjectID != nil && *j.ProjectID > 0 {
+			project, _ := h.projectSvc.GetByID(r.Context(), *j.ProjectID)
+			if project != nil && project.DeletedAt == nil && project.CompanyID != nil && *project.CompanyID == u.CompanyID {
+				d.ProjectName = project.Name
+			}
 		}
 	}
-	if j.LocationID != nil && *j.LocationID > 0 {
+	if customerInCompany && j.LocationID != nil && *j.LocationID > 0 {
 		location, _ := h.locSvc.GetByID(r.Context(), *j.LocationID)
-		if location != nil {
+		if location != nil && location.ObjectType == "customer" && location.ObjectID == j.CustomerID {
 			d.LocationName = location.Title
 			d.LocationAddress = services.LocationAddress(location)
 		}
 	}
-	if j.CustomerContactID != nil && *j.CustomerContactID > 0 {
+	if customerInCompany && j.CustomerContactID != nil && *j.CustomerContactID > 0 {
 		contact, _ := h.contactSvc.GetByID(r.Context(), *j.CustomerContactID)
 		if contact != nil && contact.CustomerID == j.CustomerID {
-			d.ContactName = contact.FirstName + " " + contact.LastName
-		}
-	}
-	if j.AssetID != nil && *j.AssetID > 0 {
-		asset, _ := h.assetSvc.GetByID(r.Context(), *j.AssetID)
-		if asset != nil {
-			d.AssetName = assetLabel(asset)
-		}
-	}
-	activeEntry, err := h.timeEntrySvc.GetActiveByUser(r.Context(), u.ID)
-	if err == nil && activeEntry != nil {
-		if activeEntry.JobID != nil && *activeEntry.JobID == j.ID {
-			d.ActiveTimeEntryOnJob = true
-			d.ActiveTimeEntryClockIn = displayDateTime(r.Context(), activeEntry.ClockIn)
-			d.ActiveTimeEntryDuration = services.TimeEntryDuration(activeEntry.ClockIn, safeTime(activeEntry.ClockOut))
-		} else {
-			d.ActiveTimeEntryElsewhere = true
-			if activeEntry.JobID != nil {
-				activeJob, _ := h.svc.GetByID(r.Context(), *activeEntry.JobID)
-				if activeJob != nil {
-					d.ActiveTimeEntryMessage = "You are already clocked in to " + jobDisplayName(activeJob) + ". Clock out before clocking in to this job."
-				}
-			}
-			if d.ActiveTimeEntryMessage == "" {
-				d.ActiveTimeEntryMessage = "You are already clocked in. Clock out before clocking in to this job."
+			d.ContactName = strings.TrimSpace(contact.FirstName + " " + contact.LastName)
+			if contact.Phone != "" {
+				d.CustomerPhone = contact.Phone
 			}
 		}
 	}
-	defs, _ := h.defSvc.ListForObjectType(r.Context(), "job")
-	d.CustomFields = buildCustomFieldDisplay(defs, j.CustomFields)
-	files, _ := h.fileSvc.List(r.Context(), u.CompanyID, objectref.New(objectref.TypeJob, j.ID))
-	d.FileList = templates.FileListPageData{Files: filesToRows(r.Context(), files), ObjectID: j.ID, ObjectType: "job"}
+	if isAdminOrDispatcher(u) {
+		if j.AssetID != nil && *j.AssetID > 0 {
+			asset, _ := h.assetSvc.GetByID(r.Context(), *j.AssetID)
+			if asset != nil && asset.CompanyID != nil && *asset.CompanyID == u.CompanyID {
+				d.AssetName = assetLabel(asset)
+			}
+		}
+		defs, _ := h.defSvc.ListForObjectType(r.Context(), "job")
+		d.CustomFields = buildCustomFieldDisplay(defs, j.CustomFields)
+		files, _ := h.fileSvc.List(r.Context(), u.CompanyID, objectref.New(objectref.TypeJob, j.ID))
+		d.FileList = templates.FileListPageData{Files: filesToRows(r.Context(), files), ObjectID: j.ID, ObjectType: "job"}
+	}
 	ctx := middleware.WithPageHeaderTitle(r.Context(), j.JobType)
 	templates.JobShow(d).Render(ctx, w)
 }
@@ -224,34 +237,46 @@ func (h *JobHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	u, ok := middleware.UserFromContext(r.Context())
 	if !ok || u == nil {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
 		return
 	}
-	if !h.policySvc.CanAccessObject(r.Context(), u.ID, u.Role, objectref.New(objectref.TypeJob, id), policyUpdate) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+	canChangeStatus := h.canChangeJobStatus
+	if canChangeStatus == nil && h.policySvc != nil {
+		canChangeStatus = h.policySvc.CanChangeJobStatus
+	}
+	if canChangeStatus == nil || !canChangeStatus(r.Context(), u.ID, u.Role, id) {
+		http.Error(w, "Недостаточно прав", http.StatusForbidden)
 		return
 	}
-	j, err := h.svc.GetByID(r.Context(), id)
+	getJob := h.getJobForCompany
+	if getJob == nil {
+		getJob = h.svc.GetByIDForCompany
+	}
+	j, err := getJob(r.Context(), u.CompanyID, id)
 	if err != nil || j.DeletedAt != nil {
 		http.NotFound(w, r)
 		return
 	}
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "invalid form", http.StatusBadRequest)
+		http.Error(w, "Некорректная форма", http.StatusBadRequest)
 		return
 	}
 	statusID, _ := strconv.ParseInt(r.FormValue("status_id"), 10, 64)
-	if h.statusflow == nil {
-		http.Error(w, "status workflow unavailable", http.StatusInternalServerError)
+	transitionJob := h.transitionJob
+	if transitionJob == nil && h.statusflow != nil {
+		transitionJob = h.statusflow.TransitionJob
+	}
+	if transitionJob == nil {
+		http.Error(w, "Смена статуса временно недоступна", http.StatusInternalServerError)
 		return
 	}
 	statuses := h.statusesForSelect(r.Context())
-	err = h.statusflow.TransitionJob(r.Context(), statusflow.Actor{ID: u.ID, CompanyID: u.CompanyID, Role: u.Role}, id, statusID)
+	err = transitionJob(r.Context(), statusflow.Actor{ID: u.ID, CompanyID: u.CompanyID, Role: u.Role}, id, statusID)
 	if err != nil {
 		statusflowHTTPError(w, err)
 		return
 	}
-	result, err := h.svc.GetByID(r.Context(), id)
+	result, err := getJob(r.Context(), u.CompanyID, id)
 	if err != nil {
 		internalServerError(w, r, "reload job status", err)
 		return
@@ -262,7 +287,7 @@ func (h *JobHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		render(w, r, templates.JobStatusControl(d))
 		return
 	}
-	http.Redirect(w, r, fmt.Sprintf("/jobs/%d?flash=Status+updated", id), http.StatusSeeOther)
+	redirectToJob(w, r, id, "Статус заказа обновлён")
 }
 
 func (h *JobHandler) ClockIn(w http.ResponseWriter, r *http.Request) {
@@ -277,11 +302,11 @@ func (h *JobHandler) ClockIn(w http.ResponseWriter, r *http.Request) {
 	}
 	u, ok := middleware.UserFromContext(r.Context())
 	if !ok || u == nil {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
 		return
 	}
 	if !h.policySvc.CanAccessObject(r.Context(), u.ID, u.Role, objectref.New(objectref.TypeJob, id), policyRead) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		http.Error(w, "Недостаточно прав", http.StatusForbidden)
 		return
 	}
 	j, err := h.svc.GetByID(r.Context(), id)
@@ -327,11 +352,11 @@ func (h *JobHandler) ClockOut(w http.ResponseWriter, r *http.Request) {
 	}
 	u, ok := middleware.UserFromContext(r.Context())
 	if !ok || u == nil {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
 		return
 	}
 	if !h.policySvc.CanAccessObject(r.Context(), u.ID, u.Role, objectref.New(objectref.TypeJob, id), policyRead) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		http.Error(w, "Недостаточно прав", http.StatusForbidden)
 		return
 	}
 	j, err := h.svc.GetByID(r.Context(), id)
@@ -391,7 +416,7 @@ func validJobFormIdentity(r *http.Request, mode string, jobID int64) bool {
 }
 
 func staleJobForm(w http.ResponseWriter) {
-	http.Error(w, "This form is out of date. Reload the page and try again.", http.StatusConflict)
+	http.Error(w, "Форма устарела. Обновите страницу и попробуйте снова.", http.StatusConflict)
 }
 
 const jobLogValueMaxBytes = 256
@@ -425,7 +450,7 @@ func handleInvalidJobInput(w http.ResponseWriter, r *http.Request, operation str
 		"reason", inputErr.Reason(),
 		"relation", inputErr.Relation(),
 	)
-	http.Error(w, "Invalid job details", http.StatusBadRequest)
+	http.Error(w, "Некорректные данные заказа", http.StatusBadRequest)
 	return true
 }
 
@@ -447,14 +472,18 @@ func handleJobStatusConfigurationError(w http.ResponseWriter, r *http.Request, o
 		"error_object_type", configErr.ObjectType,
 		"error_category", configErr.Category,
 	)
-	http.Error(w, "Service temporarily unavailable", http.StatusServiceUnavailable)
+	http.Error(w, "Сервис временно недоступен", http.StatusServiceUnavailable)
 	return true
 }
 
 func (h *JobHandler) Create(w http.ResponseWriter, r *http.Request) {
 	u, ok := middleware.UserFromContext(r.Context())
 	if !ok || u == nil || u.CompanyID <= 0 {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
+		return
+	}
+	if !isAdminOrDispatcher(u) {
+		http.Error(w, "Недостаточно прав для изменения заказа", http.StatusForbidden)
 		return
 	}
 	if r.Method == http.MethodGet {
@@ -468,11 +497,14 @@ func (h *JobHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "invalid form", 400)
+		http.Error(w, "Некорректная форма", 400)
 		return
 	}
 	if !validJobFormIdentity(r, "create", 0) {
 		staleJobForm(w)
+		return
+	}
+	if !validateAtmoJobBasics(w, r) {
 		return
 	}
 	custID, _ := strconv.ParseInt(r.FormValue("customer_id"), 10, 64)
@@ -501,6 +533,32 @@ func (h *JobHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Subtasks:          services.ParseSubtasks(r.FormValue("subtasks")),
 		CustomFields:      parseCustomFieldValues(r),
 	}
+	if _, present := r.Form["simple_cost"]; present && strings.TrimSpace(r.FormValue("simple_cost")) != "" {
+		items, err := atmoJobCostItems(r.FormValue("simple_cost"), params.JobType, "")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		params.LineItems = items
+	} else if raw, present := r.Form["line_items"]; present {
+		items, err := services.DecodeLineItems(strings.Join(raw, ""))
+		if err != nil || services.ValidateLineItems(items) != nil {
+			http.Error(w, "Некорректный состав заказа", http.StatusBadRequest)
+			return
+		}
+		params.LineItems = items
+	}
+	if _, present := r.Form["technician_id"]; present {
+		assignments, err := atmoJobAssignments(r.FormValue("technician_id"), nil)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		params.Assignments = assignments
+	}
+	if !validateAtmoJobTimes(w, r, loc) {
+		return
+	}
 	if params.BillingType == "" {
 		params.BillingType = "flat_rate"
 	}
@@ -525,7 +583,7 @@ func (h *JobHandler) Create(w http.ResponseWriter, r *http.Request) {
 			"actor_name":  u.Name,
 		})
 	}
-	http.Redirect(w, r, "/jobs?flash=Job+created", http.StatusSeeOther)
+	http.Redirect(w, r, "/jobs?flash="+url.QueryEscape("Заказ создан"), http.StatusSeeOther)
 }
 
 func (h *JobHandler) CreateNextOccurrence(w http.ResponseWriter, r *http.Request) {
@@ -536,7 +594,7 @@ func (h *JobHandler) CreateNextOccurrence(w http.ResponseWriter, r *http.Request
 	}
 	u, ok := middleware.UserFromContext(r.Context())
 	if !ok || u == nil || u.CompanyID <= 0 {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
 		return
 	}
 	canUpdateJob := h.canUpdateJob
@@ -546,7 +604,7 @@ func (h *JobHandler) CreateNextOccurrence(w http.ResponseWriter, r *http.Request
 		}
 	}
 	if !canUpdateJob(r.Context(), u.ID, u.Role, id) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		http.Error(w, "Недостаточно прав", http.StatusForbidden)
 		return
 	}
 	loc := middleware.CompanyLocation(r.Context())
@@ -585,11 +643,11 @@ func (h *JobHandler) CancelNextOccurrence(w http.ResponseWriter, r *http.Request
 	}
 	u, ok := middleware.UserFromContext(r.Context())
 	if !ok || u == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
 		return
 	}
 	if !h.policySvc.CanAccessObject(r.Context(), u.ID, u.Role, objectref.New(objectref.TypeJob, id), policyUpdate) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		http.Error(w, "Недостаточно прав", http.StatusForbidden)
 		return
 	}
 	if err := h.svc.Delete(r.Context(), id); err != nil {
@@ -602,7 +660,11 @@ func (h *JobHandler) CancelNextOccurrence(w http.ResponseWriter, r *http.Request
 func (h *JobHandler) Update(w http.ResponseWriter, r *http.Request) {
 	u, ok := middleware.UserFromContext(r.Context())
 	if !ok || u == nil || u.CompanyID <= 0 {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
+		return
+	}
+	if !isAdminOrDispatcher(u) {
+		http.Error(w, "Недостаточно прав для изменения заказа", http.StatusForbidden)
 		return
 	}
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
@@ -637,7 +699,7 @@ func (h *JobHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "invalid form", 400)
+		http.Error(w, "Некорректная форма", 400)
 		return
 	}
 	if !validJobFormIdentity(r, "edit", id) {
@@ -648,41 +710,88 @@ func (h *JobHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if getJobForCompany == nil {
 		getJobForCompany = h.svc.GetByIDForCompany
 	}
-	if _, err := getJobForCompany(r.Context(), u.CompanyID, id); err != nil {
+	current, err := getJobForCompany(r.Context(), u.CompanyID, id)
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	custID, _ := strconv.ParseInt(r.FormValue("customer_id"), 10, 64)
-	projectID, _ := strconv.ParseInt(r.FormValue("project_id"), 10, 64)
-	locationID, _ := strconv.ParseInt(r.FormValue("location_id"), 10, 64)
-	contactID, _ := strconv.ParseInt(r.FormValue("customer_contact_id"), 10, 64)
-	assetID, _ := strconv.ParseInt(r.FormValue("asset_id"), 10, 64)
-	params := services.JobUpdateParams{
-		CustomerID:        int64Ptr(custID),
-		ProjectID:         &projectID,
-		LocationID:        &locationID,
-		CustomerContactID: &contactID,
-		AssetID:           &assetID,
-		JobType:           formPtr(r.FormValue("job_type")),
-		Subtitle:          formPtr(r.FormValue("subtitle")),
-		BillingType:       formPtr(r.FormValue("billing_type")),
-		Notes:             formPtr(r.FormValue("notes")),
-		TechNotes:         formPtr(r.FormValue("tech_notes")),
-		CustomFields:      strPtr(parseCustomFieldValues(r)),
+	if !validateAtmoJobBasics(w, r) {
+		return
 	}
-	if v := r.FormValue("visits"); v != "" {
-		visits := services.ParseVisits(v)
+	params := services.JobUpdateParams{
+		CustomerID:        atmoJobSubmittedID(r, "customer_id"),
+		ProjectID:         atmoJobSubmittedID(r, "project_id"),
+		LocationID:        atmoJobSubmittedID(r, "location_id"),
+		CustomerContactID: atmoJobSubmittedID(r, "customer_contact_id"),
+		AssetID:           atmoJobSubmittedID(r, "asset_id"),
+		JobType:           atmoJobSubmittedString(r, "job_type"),
+		Subtitle:          atmoJobSubmittedString(r, "subtitle"),
+		BillingType:       atmoJobSubmittedString(r, "billing_type"),
+		Notes:             atmoJobSubmittedString(r, "notes"),
+		TechNotes:         atmoJobSubmittedString(r, "tech_notes"),
+	}
+	// The simplified screen intentionally omits these fields. In particular,
+	// parseCustomFieldValues must not turn an omitted widget into an empty map.
+	for key := range r.Form {
+		if strings.HasPrefix(key, "cf_") {
+			params.CustomFields = strPtr(parseCustomFieldValues(r))
+			break
+		}
+	}
+	if v, present := r.Form["visits"]; present {
+		visits := services.ParseVisits(strings.Join(v, ""))
 		params.Visits = &visits
 	}
-	if a := r.FormValue("assignments"); a != "" {
-		assignments := services.ParseAssignments(a)
+	if v, present := r.Form["assignments"]; present {
+		assignments := services.ParseAssignments(strings.Join(v, ""))
 		params.Assignments = &assignments
 	}
-	if s := r.FormValue("subtasks"); s != "" {
-		subtasks := services.ParseSubtasks(s)
+	if v, present := r.Form["subtasks"]; present {
+		subtasks := services.ParseSubtasks(strings.Join(v, ""))
 		params.Subtasks = &subtasks
 	}
+	if _, present := r.Form["technician_id"]; present {
+		assignments := services.ParseAssignments(current.Assignments)
+		if h.svc != nil {
+			stored, err := h.svc.Assignments(r.Context(), id)
+			if err != nil {
+				internalServerError(w, r, "load job assignments", err)
+				return
+			}
+			if len(stored) > 0 {
+				assignments = stored
+			}
+		}
+		selected, err := atmoJobAssignments(r.FormValue("technician_id"), assignments)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		// Do not rewrite an unchanged assignment: this also preserves its legacy
+		// role, inactive user and name-only legacy representation.
+		if len(assignments) == 0 || (len(assignments) == 1 && atmoAssignmentID(selected) != assignments[0].UserID) {
+			params.Assignments = &selected
+		}
+	}
+	if _, present := r.Form["simple_cost"]; present && strings.TrimSpace(r.FormValue("simple_cost")) != "" {
+		items, err := atmoJobCostItems(r.FormValue("simple_cost"), r.FormValue("job_type"), current.LineItems)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		params.LineItems = &items
+	} else if raw, present := r.Form["line_items"]; present {
+		items, err := services.DecodeLineItems(strings.Join(raw, ""))
+		if err != nil || services.ValidateLineItems(items) != nil {
+			http.Error(w, "Некорректный состав заказа", http.StatusBadRequest)
+			return
+		}
+		params.LineItems = &items
+	}
 	loc := middleware.CompanyLocation(r.Context())
+	if !validateAtmoJobTimes(w, r, loc) {
+		return
+	}
 	if st := r.FormValue("start_time"); st != "" {
 		t := parseTime(st, loc)
 		params.StartTime = &t
@@ -713,7 +822,7 @@ func (h *JobHandler) Update(w http.ResponseWriter, r *http.Request) {
 			"actor_name":  u.Name,
 		})
 	}
-	http.Redirect(w, r, fmt.Sprintf("/jobs/%d?flash=Job+updated", id), http.StatusSeeOther)
+	redirectToJob(w, r, id, "Заказ обновлён")
 }
 
 func (h *JobHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -775,11 +884,11 @@ func (h *JobHandler) ToggleSubtask(w http.ResponseWriter, r *http.Request) {
 	}
 	u, ok := middleware.UserFromContext(r.Context())
 	if !ok || u == nil || u.CompanyID <= 0 {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		http.Error(w, "Требуется вход в систему", http.StatusUnauthorized)
 		return
 	}
 	if !h.policySvc.CanAccessObject(r.Context(), u.ID, u.Role, objectref.New(objectref.TypeJob, id), policyUpdate) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		http.Error(w, "Недостаточно прав", http.StatusForbidden)
 		return
 	}
 	idx, err := strconv.Atoi(chi.URLParam(r, "idx"))
@@ -833,7 +942,14 @@ func (h *JobHandler) AssetOptions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *JobHandler) statusesForSelect(ctx context.Context) []*ent.Status {
-	statuses, _ := h.statusSvc.ByObjectType(ctx, "job")
+	if h.statusSvc == nil {
+		return nil
+	}
+	u, ok := middleware.UserFromContext(ctx)
+	if !ok || u == nil {
+		return nil
+	}
+	statuses, _ := h.statusSvc.ByObjectTypeForCompany(ctx, u.CompanyID, "job")
 	return statuses
 }
 
@@ -853,7 +969,7 @@ func (h *JobHandler) validJobStatus(w http.ResponseWriter, r *http.Request, stat
 	if fd.Errors == nil {
 		fd.Errors = map[string]string{}
 	}
-	fd.Errors["status_id"] = "Select a valid job status"
+	fd.Errors["status_id"] = "Выберите допустимый статус заказа"
 	templates.JobForm(fd).Render(r.Context(), w)
 	return false
 }
@@ -895,7 +1011,9 @@ func (h *JobHandler) newJobForm(ctx context.Context, companyID, customerID int64
 	var projects []*ent.Project
 	var locations []*ent.Location
 	var assets []*ent.Asset
+	var contacts []*ent.CustomerContact
 	if customerID > 0 {
+		contacts, _ = h.contactSvc.ListByCustomer(ctx, customerID)
 		projects, _ = h.projectSvc.ListByCustomer(ctx, customerID)
 		locations, _ = h.locSvc.ListByCustomer(ctx, customerID)
 		assets, _ = h.assetSvc.ListForCustomer(ctx, customerID)
@@ -911,13 +1029,15 @@ func (h *JobHandler) newJobForm(ctx context.Context, companyID, customerID int64
 			StartTime:   time.Now().Format("2006-01-02") + "T08:00",
 		},
 		Customers:               customerOptions(customers),
+		CustomerInfoJSON:        atmoJobCustomerJSON(customers),
+		Contacts:                atmoContactOptions(contacts),
 		Projects:                projectOptions(projects),
 		Locations:               locationOptions(locations),
 		Assets:                  assetOptions(assets),
 		AssetTypes:              assetTypesToOptions(assetTypes),
 		AssetStatuses:           assetStatusesToOptions(assetStatuses),
 		ProjectStatuses:         statusOptions(projectStatuses),
-		Users:                   userOptions(users),
+		Users:                   atmoTechnicianOptions(users),
 		Statuses:                statusOptions(statuses),
 		BillingTypes:            services.JobBillingTypes,
 		ExistingVisitsJSON:      "[]",
@@ -931,6 +1051,7 @@ func (h *JobHandler) newJobForm(ctx context.Context, companyID, customerID int64
 func (h *JobHandler) formDataFromJob(ctx context.Context, companyID int64, j *ent.Job, statuses []*ent.Status) (templates.JobFormPageData, error) {
 	projectStatuses, _ := h.statusSvc.ByObjectType(ctx, "project")
 	customers, _ := h.custSvc.ListAllForCompany(ctx, companyID)
+	contacts, _ := h.contactSvc.ListByCustomer(ctx, j.CustomerID)
 	projects, _ := h.projectSvc.ListByCustomer(ctx, j.CustomerID)
 	locations, _ := h.locSvc.ListByCustomer(ctx, j.CustomerID)
 	assets, _ := h.assetSvc.ListForCustomer(ctx, j.CustomerID)
@@ -939,6 +1060,19 @@ func (h *JobHandler) formDataFromJob(ctx context.Context, companyID int64, j *en
 	users, _ := h.userSvc.ListActiveForCompany(ctx, companyID)
 	defs, _ := h.defSvc.ListForObjectType(ctx, "job")
 	d := jobToDetail(ctx, j, statuses)
+	for _, c := range customers {
+		if c.ID == j.CustomerID {
+			d.CustomerPhone = c.Phone
+			d.LocationAddress = atmoCustomerAddress(c)
+			break
+		}
+	}
+	for _, l := range locations {
+		if l.ID == d.LocationID {
+			d.LocationAddress = services.LocationAddress(l)
+			break
+		}
+	}
 	assignments, _ := h.svc.Assignments(ctx, j.ID)
 	if len(assignments) == 0 {
 		assignments = services.ParseAssignments(j.Assignments)
@@ -947,16 +1081,19 @@ func (h *JobHandler) formDataFromJob(ctx context.Context, companyID int64, j *en
 	if err != nil {
 		return templates.JobFormPageData{}, fmt.Errorf("list existing assignment users: %w", err)
 	}
+	d.Assignments = assignments
 	return templates.JobFormPageData{
 		Job:                     &d,
 		Customers:               customerOptions(customers),
+		CustomerInfoJSON:        atmoJobCustomerJSON(customers),
+		Contacts:                atmoContactOptions(contacts),
 		Projects:                projectOptions(projects),
 		Locations:               locationOptions(locations),
 		Assets:                  assetOptions(assets),
 		AssetTypes:              assetTypesToOptions(assetTypes),
 		AssetStatuses:           assetStatusesToOptions(assetStatuses),
 		ProjectStatuses:         statusOptions(projectStatuses),
-		Users:                   userOptions(users),
+		Users:                   atmoTechnicianOptions(users),
 		Statuses:                statusOptions(statuses),
 		BillingTypes:            services.JobBillingTypes,
 		ExistingVisitsJSON:      services.SerializeVisits(services.ParseVisits(j.Visits)),
@@ -1048,7 +1185,13 @@ func projectOptions(projects []*ent.Project) []templates.SelectOption {
 func locationOptions(locations []*ent.Location) []templates.SelectOption {
 	opts := make([]templates.SelectOption, len(locations))
 	for i, l := range locations {
-		opts[i] = templates.SelectOption{Value: l.ID, Label: l.Title}
+		label := services.LocationAddress(l)
+		if label == "" {
+			label = l.Title
+		} else if l.Title != "" && l.Title != label {
+			label = l.Title + " — " + label
+		}
+		opts[i] = templates.SelectOption{Value: l.ID, Label: label}
 	}
 	return opts
 }
@@ -1087,10 +1230,15 @@ func jobToDetail(ctx context.Context, j *ent.Job, statuses []*ent.Status) templa
 		StatusID:    statusID(j),
 		StatusName:  statusName(statuses, j.StatusID),
 		StatusColor: statusColor(statuses, j.StatusID),
-		Statuses:    statusOptions(statuses),
+		Statuses:    atmoJobStatusOptions(ctx, j, statuses),
 		BillingType: j.BillingType,
 		Notes:       j.Notes,
 		TechNotes:   j.TechNotes,
+	}
+	d.LineItems, _ = services.DecodeLineItems(j.LineItems)
+	d.CostEditable = templates.SimpleJobCostEditable(d.LineItems)
+	if _, err := services.DecodeLineItems(j.LineItems); err != nil {
+		d.CostEditable = false
 	}
 	if j.ProjectID != nil {
 		d.ProjectID = *j.ProjectID
@@ -1132,6 +1280,7 @@ func jobRow(ctx context.Context, j *ent.Job, statuses []*ent.Status, custMap map
 		StatusName:  statusName(statuses, j.StatusID),
 		StatusColor: statusColor(statuses, j.StatusID),
 		BillingType: j.BillingType,
+		Cost:        templates.JobCost(atmoJobLineItems(j)) + " ₽",
 	}
 	if j.Subtitle != "" {
 		r.DisplayName = j.JobType + " — " + j.Subtitle
@@ -1238,4 +1387,177 @@ func tagsToRows(tags []*ent.Tag) []templates.TagRow {
 		}
 	}
 	return rows
+}
+
+// The ATMO form is a partial view of the existing Job model. Omitted fields
+// must remain nil in update params so legacy project/asset/billing data survives.
+func atmoJobSubmittedString(r *http.Request, key string) *string {
+	if _, present := r.Form[key]; !present {
+		return nil
+	}
+	value := r.FormValue(key)
+	return &value
+}
+
+func atmoJobSubmittedID(r *http.Request, key string) *int64 {
+	if _, present := r.Form[key]; !present {
+		return nil
+	}
+	value, _ := strconv.ParseInt(r.FormValue(key), 10, 64)
+	return &value
+}
+
+func validateAtmoJobBasics(w http.ResponseWriter, r *http.Request) bool {
+	id, err := strconv.ParseInt(r.FormValue("customer_id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "Выберите клиента", http.StatusBadRequest)
+		return false
+	}
+	if strings.TrimSpace(r.FormValue("job_type")) == "" {
+		http.Error(w, "Укажите услугу", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
+func validateAtmoJobTimes(w http.ResponseWriter, r *http.Request, loc *time.Location) bool {
+	for _, key := range []string{"start_time", "end_time"} {
+		if value := r.FormValue(key); value != "" {
+			if _, err := time.ParseInLocation("2006-01-02T15:04", value, loc); err != nil {
+				http.Error(w, "Укажите корректные дату и время выезда", http.StatusBadRequest)
+				return false
+			}
+		}
+	}
+	if value := r.FormValue("due_date"); value != "" {
+		if _, err := time.ParseInLocation("2006-01-02", value, loc); err != nil {
+			http.Error(w, "Укажите корректную дату", http.StatusBadRequest)
+			return false
+		}
+	}
+	return true
+}
+
+func atmoJobCostItems(value, service, existing string) ([]services.LineItem, error) {
+	items, err := services.DecodeLineItems(existing)
+	if err != nil || !templates.SimpleJobCostEditable(items) {
+		return nil, errors.New("Стоимость этого заказа задаётся существующими позициями. Упрощённая форма не может изменить его состав")
+	}
+	value = strings.ReplaceAll(strings.TrimSpace(value), ",", ".")
+	parts := strings.Split(value, ".")
+	if len(parts) > 2 || len(parts[0]) == 0 || (len(parts) == 2 && (len(parts[1]) == 0 || len(parts[1]) > 2)) {
+		return nil, errors.New("Укажите стоимость числом с точностью до копеек")
+	}
+	for _, part := range parts {
+		for _, digit := range part {
+			if digit < '0' || digit > '9' {
+				return nil, errors.New("Стоимость должна быть неотрицательным числом")
+			}
+		}
+	}
+	amount, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		return nil, errors.New("Укажите корректную стоимость")
+	}
+	money, err := services.MoneyFromMajorUnits(amount)
+	if err != nil {
+		return nil, errors.New("Укажите корректную стоимость")
+	}
+	if len(items) == 0 {
+		items = []services.LineItem{{Title: strings.TrimSpace(service), Quantity: 1}}
+	}
+	items[0].UnitPrice = money.MajorUnits()
+	if err := services.ValidateLineItems(items); err != nil {
+		return nil, errors.New("Некорректная стоимость заказа")
+	}
+	return items, nil
+}
+
+func atmoJobAssignments(value string, existing []services.JobAssignment) ([]services.JobAssignment, error) {
+	id, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || id < 0 {
+		return nil, errors.New("Выберите мастера из списка")
+	}
+	if len(existing) > 1 {
+		return nil, errors.New("У заказа несколько назначений. Упрощённая форма сохраняет их без изменений")
+	}
+	if len(existing) == 1 && existing[0].UserID == id {
+		return existing, nil
+	}
+	if id == 0 {
+		return []services.JobAssignment{}, nil
+	}
+	return []services.JobAssignment{{UserID: id, Role: "technician"}}, nil
+}
+
+func atmoAssignmentID(assignments []services.JobAssignment) int64 {
+	if len(assignments) == 1 {
+		return assignments[0].UserID
+	}
+	return 0
+}
+
+func atmoCustomerAddress(customer *ent.Customer) string {
+	parts := []string{customer.BillingAddress1, customer.BillingAddress2, customer.BillingCity, customer.BillingState, customer.BillingZipCode}
+	clean := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part = strings.TrimSpace(part); part != "" {
+			clean = append(clean, part)
+		}
+	}
+	return strings.Join(clean, ", ")
+}
+
+func atmoJobCustomerJSON(customers []*ent.Customer) string {
+	info := make([]templates.JobCustomerInfo, 0, len(customers))
+	for _, customer := range customers {
+		info = append(info, templates.JobCustomerInfo{ID: customer.ID, Phone: customer.Phone, Address: atmoCustomerAddress(customer)})
+	}
+	encoded, _ := json.Marshal(info)
+	return string(encoded)
+}
+
+func atmoContactOptions(contacts []*ent.CustomerContact) []templates.SelectOption {
+	options := make([]templates.SelectOption, 0, len(contacts))
+	for _, contact := range contacts {
+		options = append(options, templates.SelectOption{Value: contact.ID, Label: strings.TrimSpace(contact.FirstName + " " + contact.LastName)})
+	}
+	return options
+}
+
+func atmoTechnicianOptions(users []*ent.User) []templates.SelectOption {
+	options := make([]templates.SelectOption, 0, len(users))
+	for _, user := range users {
+		if user.IsActive && user.Role == "technician" {
+			options = append(options, templates.SelectOption{Value: user.ID, Label: user.Name})
+		}
+	}
+	return options
+}
+
+func atmoJobLineItems(j *ent.Job) []services.LineItem {
+	items, _ := services.DecodeLineItems(j.LineItems)
+	return items
+}
+
+func atmoJobStatusOptions(ctx context.Context, j *ent.Job, statuses []*ent.Status) []templates.SelectOption {
+	user, _ := middleware.UserFromContext(ctx)
+	role := ""
+	if user != nil {
+		role = user.Role
+	}
+	var current statusflow.CategoryKey
+	for _, status := range statuses {
+		if status.ID == statusID(j) {
+			current = statusflow.CategoryKey(status.CategoryKey)
+			break
+		}
+	}
+	options := make([]templates.SelectOption, 0, len(statuses))
+	for _, status := range statuses {
+		if status.ID == statusID(j) || statusflow.CanTransitionJob(role, current, statusflow.CategoryKey(status.CategoryKey)) {
+			options = append(options, templates.SelectOption{Value: status.ID, Label: status.Name})
+		}
+	}
+	return options
 }

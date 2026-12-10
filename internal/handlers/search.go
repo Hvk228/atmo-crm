@@ -18,15 +18,20 @@ func NewSearchHandler(svc *services.SearchService) *SearchHandler {
 }
 
 func (h *SearchHandler) Search(w http.ResponseWriter, r *http.Request) {
+	u, ok := middleware.UserFromContext(r.Context())
+	if !ok || u == nil || u.ID <= 0 || u.CompanyID <= 0 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	// The legacy search expands into projects and commercial documents. Until
+	// it has scoped operational projections, only the manager may use it.
+	if u.Role != "admin" {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if q == "" {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
-		return
-	}
-
-	u, ok := middleware.UserFromContext(r.Context())
-	if !ok || u == nil {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 

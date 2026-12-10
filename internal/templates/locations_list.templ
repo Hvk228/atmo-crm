@@ -8,7 +8,7 @@ templ LocationsList(locations []LocationRow, customerID int64, readOnly bool) {
 			<table>
 				<thead>
 					<tr>
-						<th>Title</th><th>Address</th><th>Notes</th>
+						<th>Название</th><th>Адрес</th><th>Заметки</th>
 						if canManageOperational(ctx) && !readOnly {
 							<th></th>
 						}
@@ -24,7 +24,7 @@ templ LocationsList(locations []LocationRow, customerID int64, readOnly bool) {
 		if canManageOperational(ctx) && !readOnly {
 			<button hx-get={ templ.URL(fmt.Sprintf("/customers/%d/locations/new", customerID)) }
 				hx-target="#location-form-wrap"
-				hx-swap="innerHTML" class="outline small customer-add-button">+ Add Location</button>
+				hx-swap="innerHTML" class="outline small customer-add-button">+ Добавить адрес</button>
 		}
 		<div id="location-form-wrap"></div>
 	</div>
@@ -42,7 +42,7 @@ templ LocationsListCompact(locations []LocationRow, customerID int64, readOnly b
 		if canManageOperational(ctx) && !readOnly {
 			<button hx-get={ templ.URL(fmt.Sprintf("/customers/%d/locations/new?compact=1", customerID)) }
 				hx-target="#location-form-wrap"
-				hx-swap="innerHTML" class="outline small customer-add-button">+ Add Location</button>
+				hx-swap="innerHTML" class="outline small customer-add-button">+ Добавить адрес</button>
 		}
 		<div id="location-form-wrap"></div>
 	</div>

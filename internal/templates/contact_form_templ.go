@@ -57,7 +57,7 @@ func ContactForm(customerID int64) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><div class=\"grid\"><label>First <input type=\"text\" name=\"first_name\" required></label> <label>Last <input type=\"text\" name=\"last_name\"></label></div><div class=\"grid\"><label>Email <input type=\"email\" name=\"email\"></label> <label>Phone <input type=\"tel\" name=\"phone\"></label></div><label>Notes <input type=\"text\" name=\"notes\"></label> <button type=\"submit\">Save</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><div class=\"grid\"><label>Имя <input type=\"text\" name=\"first_name\" required></label> <label>Фамилия <input type=\"text\" name=\"last_name\"></label></div><div class=\"grid\"><label>Электронная почта <input type=\"email\" name=\"email\"></label> <label>Телефон <input type=\"tel\" name=\"phone\"></label></div><label>Заметки <input type=\"text\" name=\"notes\"></label> <button type=\"submit\">Сохранить</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -112,7 +112,7 @@ func ContactFormCompact(customerID int64) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\"> <input type=\"hidden\" name=\"compact\" value=\"1\"> <label>First <input type=\"text\" name=\"first_name\" required></label> <label>Last <input type=\"text\" name=\"last_name\"></label> <label>Email <input type=\"email\" name=\"email\"></label> <label>Phone <input type=\"tel\" name=\"phone\"></label> <label>Notes <input type=\"text\" name=\"notes\"></label> <button type=\"submit\" class=\"small\">Save</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\"> <input type=\"hidden\" name=\"compact\" value=\"1\"> <label>Имя <input type=\"text\" name=\"first_name\" required></label> <label>Фамилия <input type=\"text\" name=\"last_name\"></label> <label>Электронная почта <input type=\"email\" name=\"email\"></label> <label>Телефон <input type=\"tel\" name=\"phone\"></label> <label>Заметки <input type=\"text\" name=\"notes\"></label> <button type=\"submit\" class=\"small\">Сохранить</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

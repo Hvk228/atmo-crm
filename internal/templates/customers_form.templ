@@ -3,7 +3,7 @@ package templates
 import "fmt"
 
 templ CustomerForm(p CustomerFormPageData) {
-	@Layout(customerFormTitle(p.IsNew)) {
+	@Layout(atmoLabel(customerFormTitle(p.IsNew))) {
 
 		if !p.IsNew {
 			<div class="customer-edit-layout">
@@ -12,16 +12,16 @@ templ CustomerForm(p CustomerFormPageData) {
 				</form>
 				<aside class="customer-edit-side-rail">
 					<article class="dashboard-panel">
-						@DashboardSubcardTop("Locations")
+						@DashboardSubcardTop("Адреса")
 						@LocationsListCompact(p.Locations, p.Customer.ID, false)
 					</article>
 					<article class="dashboard-panel">
-						@DashboardSubcardTop("Contacts")
+						@DashboardSubcardTop("Контакты")
 						@ContactsListCompact(p.Contacts, p.Customer.ID, false)
 					</article>
 					<article class="dashboard-panel">
-						@DashboardSubcardTop("Tags")
-						@TagWidget(TagWidgetData{BaseURL: fmt.Sprintf("/customers/%d", p.Customer.ID), Tags: p.Tags, AllTags: p.AllTags, ReadOnly: false})
+						@DashboardSubcardTop("Метки")
+						@TagWidget(TagWidgetData{BaseURL: fmt.Sprintf("/customers/%d", p.Customer.ID), Tags: p.Tags, AllTags: p.AllTags, ReadOnly: !canAdmin(ctx)})
 					</article>
 				</aside>
 			</div>
@@ -36,104 +36,104 @@ templ CustomerForm(p CustomerFormPageData) {
 templ CustomerFormFields(p CustomerFormPageData) {
 	<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
 	if p.IsNew {
-		<p><small>Locations and contacts can be added after saving.</small></p>
+		<p><small>Адреса и контакты можно добавить после сохранения.</small></p>
 	}
 	<fieldset>
-		<legend>Customer Info</legend>
+		<legend>Данные клиента</legend>
 		<label>
-			First Name
+			Имя
 			<input type="text" name="first_name" value={ p.Customer.FirstName }/>
 			if p.Errors["first_name"] != "" {
-				<small class="error-msg">{ p.Errors["first_name"] }</small>
+				<small class="error-msg">{ atmoMessage(p.Errors["first_name"]) }</small>
 			}
 		</label>
 		<label>
-			Last Name
+			Фамилия
 			<input type="text" name="last_name" value={ p.Customer.LastName }/>
 		</label>
 		<label>
-			Display Name
+			Отображаемое имя
 			<input type="text" name="display_name" value={ p.Customer.DisplayName }/>
 			if p.Errors["display_name"] != "" {
-				<small class="error-msg">{ p.Errors["display_name"] }</small>
+				<small class="error-msg">{ atmoMessage(p.Errors["display_name"]) }</small>
 			}
 		</label>
 		<div class="grid">
 			<label>
-					Email
+					Электронная почта
 					<input type="email" name="email" value={ p.Customer.Email }/>
 				</label>
 			<label>
-				Phone
+				Телефон
 				<input type="tel" name="phone" value={ p.Customer.Phone }/>
 			</label>
 		</div>
 		<label>
-			Company
+			Организация
 			<input type="text" name="company_name" value={ p.Customer.CompanyName }/>
 		</label>
 		<div class="grid">
 			<label>
-				Status
+				Статус
 				<select name="status">
 					for _, s := range p.Statuses {
-						<option value={ s } selected?={ p.Customer.Status == s }>{ s }</option>
+						<option value={ s } selected?={ p.Customer.Status == s }>{ atmoLabel(s) }</option>
 					}
 				</select>
 			</label>
 			<label>
-				Account Type
+				Тип клиента
 				<select name="account_type">
 					for _, a := range p.AccountTypes {
-						<option value={ a } selected?={ p.Customer.AccountType == a }>{ a }</option>
+						<option value={ a } selected?={ p.Customer.AccountType == a }>{ atmoLabel(a) }</option>
 					}
 				</select>
 			</label>
 		</div>
 		<label>
-				Notes
+				Заметки
 				<textarea name="notes" rows="3">{ p.Customer.Notes }</textarea>
 			</label>
 		@CustomFieldsWidget(CustomFieldsWidgetData{Fields: p.CustomFields, EditMode: true})
 	</fieldset>
 	<fieldset>
-		<legend>Billing Address</legend>
+		<legend>Адрес клиента</legend>
 		<label>
-			Address Line 1
+			Адрес
 			<input type="text" name="billing_address_1" value={ p.Customer.BillingAddress1 }/>
 		</label>
 		<label>
-			Address Line 2
+			Дополнение к адресу
 			<input type="text" name="billing_address_2" value={ p.Customer.BillingAddress2 }/>
 		</label>
 		<div class="grid form-grid-address">
 			<label>
-				City
+				Город
 				<input type="text" name="billing_city" value={ p.Customer.BillingCity }/>
 			</label>
 			<label>
-				State
+				Регион
 				<input type="text" name="billing_state" value={ p.Customer.BillingState }/>
 			</label>
 			<label>
-				ZIP
+				Индекс
 				<input type="text" name="billing_zip_code" value={ p.Customer.BillingZipCode }/>
 			</label>
 		</div>
 		<label>
 			<input type="checkbox" name="tax_exempt" value="true" checked?={ p.Customer.TaxExempt }/>
-			Tax exempt
+			Освобождение от налога
 		</label>
 	</fieldset>
 	<div class="entity-form-actions">
 		<button type="submit">{ customerFormSubmitLabel(p.IsNew) }</button>
-		<a href="/customers" role="button" class="outline">Cancel</a>
+		<a href="/customers" role="button" class="outline">Отмена</a>
 	</div>
 }
 
 func customerFormSubmitLabel(isNew bool) string {
 	if isNew {
-		return "Save and continue"
+		return "Сохранить и продолжить"
 	}
-	return "Save"
+	return "Сохранить"
 }

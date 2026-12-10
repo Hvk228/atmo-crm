@@ -96,7 +96,7 @@ func TestTechnicianListsAssignedTenantJobsWithoutCommercialFields(t *testing.T) 
 
 func TestSubtaskPatchRequiresExplicitStateAndUpdatesAssignedJob(t *testing.T) {
 	companyID := int64(12)
-	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Name: "Tech", Role: "tech", IsActive: true}}
+	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Name: "Tech", Role: "admin", IsActive: true}}
 	jobs := &fakeJobs{byID: &ent.Job{ID: 4, CompanyID: &companyID, JobType: "Repair", Subtasks: `[{"title":"Inspect","completed":false,"sort_order":0}]`}}
 	deps := testDependencies(users, jobs)
 	deps.Policy = fakePolicy(true)

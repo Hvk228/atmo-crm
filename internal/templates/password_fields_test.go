@@ -19,7 +19,7 @@ func TestPasswordFieldModuleDefinesAccessibleIndependentControls(t *testing.T) {
 		`aria-controls={ options.ConfirmID }`,
 		`name="confirm_password"`,
 		`autocomplete={ options.Autocomplete }`,
-		`data-password-toggle-label>Show</span>`,
+		`data-password-toggle-label>Показать</span>`,
 		`aria-pressed="false"`,
 	} {
 		if !strings.Contains(source, want) {
@@ -125,7 +125,7 @@ func TestPasswordRevealScriptIsGlobalVersionedAndDelegated(t *testing.T) {
 		`input.type = revealing ? 'text' : 'password';`,
 		`button.setAttribute('aria-pressed'`,
 		`button.setAttribute('aria-label'`,
-		`label.textContent = revealing ? 'Hide' : 'Show';`,
+		`label.textContent = revealing ? 'Скрыть' : 'Показать';`,
 		`input.focus({ preventScroll: true });`,
 	} {
 		if !strings.Contains(script, want) {

@@ -20,7 +20,7 @@ func TestAdministrationMenuOmitsStatusSettingsShortcut(t *testing.T) {
 	}
 
 	html := out.String()
-	if !strings.Contains(html, "Administration") || !strings.Contains(html, `href="/settings"`) {
+	if !strings.Contains(html, "Администрирование") || !strings.Contains(html, `href="/settings"`) {
 		t.Fatal("administrator navigation was not rendered")
 	}
 	if strings.Contains(html, `href="/settings/statuses/job"`) || strings.Contains(html, ">Status Settings<") {

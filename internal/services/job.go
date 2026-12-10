@@ -13,6 +13,7 @@ import (
 	"github.com/freefsm-project/freefsm/internal/ent/status"
 	"github.com/freefsm-project/freefsm/internal/ent/statusworkflow"
 	"github.com/freefsm-project/freefsm/internal/ent/user"
+	statusflow "github.com/freefsm-project/freefsm/internal/statusflow/jobrules"
 )
 
 type JobService struct {
@@ -346,6 +347,22 @@ func (s *JobService) Create(ctx context.Context, companyID int64, params JobCrea
 	if err != nil {
 		return nil, err
 	}
+	selected, err := s.client.Status.Get(ctx, statusID)
+	if err != nil {
+		return nil, fmt.Errorf("load initial job status: %w", err)
+	}
+	if !statusflow.CanCreateJob(statusflow.CategoryKey(selected.CategoryKey), len(assignments) > 0) {
+		return nil, statusflow.ErrInvalidTransition
+	}
+	if len(assignments) > 0 && selected.CategoryKey == string(statusflow.JobNew) {
+		if !statusflow.CanTransitionJob("dispatcher", statusflow.JobNew, statusflow.JobAssigned) {
+			return nil, statusflow.ErrInvalidTransition
+		}
+		statusID, err = creationStatus(ctx, s.client, 0, jobCustomer.CompanyID, "job", string(statusflow.JobAssigned))
+		if err != nil {
+			return nil, err
+		}
+	}
 
 	tx, err := s.client.Tx(ctx)
 	if err != nil {
@@ -582,9 +599,18 @@ func (s *JobService) Update(ctx context.Context, companyID, id int64, params Job
 
 	var assignments []JobAssignment
 	if params.Assignments != nil {
-		assignments, err = s.hydrateAssignments(ctx, companyID, *params.Assignments)
+		assignments, err = s.hydrateAssignmentsWithExisting(ctx, companyID, id, *params.Assignments)
 		if err != nil {
 			return nil, err
+		}
+		if len(assignments) == 0 && current.StatusID != nil {
+			st, err := s.client.Status.Get(ctx, *current.StatusID)
+			if err != nil {
+				return nil, fmt.Errorf("load current job status: %w", err)
+			}
+			if statusflow.JobCategoryRequiresAssignment(statusflow.CategoryKey(st.CategoryKey)) {
+				return nil, statusflow.ErrAssignmentRequired
+			}
 		}
 	}
 	tx, err := s.client.Tx(ctx)
@@ -696,26 +722,12 @@ func (s *JobService) Move(ctx context.Context, id, userID int64, startTime, endT
 	if current.CompanyID == nil {
 		return nil, fmt.Errorf("move job: company is required")
 	}
-	assignments, err := s.hydrateAssignments(ctx, *current.CompanyID, []JobAssignment{{UserID: userID}})
-	if err != nil {
-		return nil, err
-	}
-
-	u := s.client.Job.UpdateOneID(id).SetStartTime(startTime).SetAssignments(SerializeAssignments(assignments))
-	if endTime.IsZero() {
-		u.ClearEndTime()
-	} else {
-		u.SetEndTime(endTime)
-	}
-
-	j, err := u.Save(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("move job %d: %w", id, err)
-	}
-	if err := s.replaceAssignments(ctx, s.client, id, assignments); err != nil {
-		return nil, err
-	}
-	return j, nil
+	assignments := []JobAssignment{{UserID: userID}}
+	// Reuse the atomic update path. Reassigning a working job deliberately
+	// preserves its status; it is not a recovery/reopen operation.
+	return s.Update(ctx, *current.CompanyID, id, JobUpdateParams{
+		StartTime: &startTime, EndTime: &endTime, Assignments: &assignments,
+	})
 }
 
 func (s *JobService) MoveTime(ctx context.Context, id int64, startTime, endTime time.Time) (*ent.Job, error) {
@@ -775,6 +787,20 @@ func (s *JobService) replaceAssignments(ctx context.Context, client *ent.Client,
 }
 
 func (s *JobService) hydrateAssignments(ctx context.Context, companyID int64, assignments []JobAssignment) ([]JobAssignment, error) {
+	return s.hydrateAssignmentsWithExisting(ctx, companyID, 0, assignments)
+}
+func (s *JobService) hydrateAssignmentsWithExisting(ctx context.Context, companyID, existingJobID int64, assignments []JobAssignment) ([]JobAssignment, error) {
+	preserved := map[int64]bool{}
+	if existingJobID > 0 {
+		existing, err := s.client.JobAssignment.Query().Where(jobassignment.JobIDEQ(existingJobID)).All(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("load existing assignments: %w", err)
+		}
+		for _, a := range existing {
+			preserved[a.UserID] = true
+		}
+	}
+
 	if companyID <= 0 {
 		return nil, fmt.Errorf("hydrate job assignments: company is required")
 	}
@@ -796,9 +822,11 @@ func (s *JobService) hydrateAssignments(ctx context.Context, companyID int64, as
 	}
 	names := make(map[int64]string, len(users))
 	for _, u := range users {
-		names[u.ID] = u.Name
+		if preserved[u.ID] || (u.IsActive && (u.Role == "tech" || u.Role == "technician")) {
+			names[u.ID] = u.Name
+		}
 	}
-	if len(users) != len(userIDs) {
+	if len(names) != len(userIDs) {
 		return nil, invalidJobInput(JobInputReasonOwnershipMismatch, JobInputRelationAssignment)
 	}
 	hydrated := make([]JobAssignment, 0, len(userIDs))
@@ -881,3 +909,68 @@ func (s *JobService) LineItems(j *ent.Job) []LineItem {
 }
 
 var JobBillingTypes = []string{"flat_rate", "hourly", "t_and_m"}
+
+func (s *JobService) ListForCompany(ctx context.Context, companyID, userID, customerID int64, search string, statusID int64, page, perPage int) ([]*ent.Job, int, error) {
+	if companyID <= 0 {
+		return nil, 0, fmt.Errorf("company is required")
+	}
+	q := s.client.Job.Query().Where(job.CompanyIDEQ(companyID), job.DeletedAtIsNil())
+	if customerID > 0 {
+		q = q.Where(job.CustomerIDEQ(customerID))
+	}
+	if userID > 0 {
+		ids, err := s.assignedJobIDs(ctx, userID)
+		if err != nil {
+			return nil, 0, err
+		}
+		if len(ids) == 0 {
+			return nil, 0, nil
+		}
+		q = q.Where(job.IDIn(ids...))
+	}
+
+	if search != "" {
+		q = q.Where(
+			job.Or(
+				job.JobTypeContainsFold(search),
+				job.SubtitleContainsFold(search),
+			),
+		)
+	}
+
+	if statusID > 0 {
+		q = q.Where(job.StatusIDEQ(statusID))
+	}
+
+	total, err := q.Count(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count jobs: %w", err)
+	}
+
+	offset := PaginationOffset(page, perPage)
+	jobs, err := q.
+		Order(ent.Desc(job.FieldStartTime)).
+		Order(ent.Desc(job.FieldCreatedAt)).
+		Limit(perPage).
+		Offset(offset).
+		All(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list jobs: %w", err)
+	}
+
+	return jobs, total, nil
+}
+
+func (s *JobService) ListByDateRangeForCompany(ctx context.Context, companyID int64, start, end time.Time) ([]*ent.Job, error) {
+	return s.client.Job.Query().
+		Where(job.CompanyIDEQ(companyID), job.DeletedAtIsNil(), job.StartTimeNotNil(), job.StartTimeGTE(start), job.StartTimeLTE(end)).
+		Order(ent.Asc(job.FieldStartTime)).
+		All(ctx)
+}
+
+func (s *JobService) ListUnscheduledForCompany(ctx context.Context, companyID int64) ([]*ent.Job, error) {
+	return s.client.Job.Query().
+		Where(job.CompanyIDEQ(companyID), job.DeletedAtIsNil(), job.StartTimeIsNil()).
+		Order(ent.Desc(job.FieldCreatedAt)).
+		All(ctx)
+}

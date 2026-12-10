@@ -79,7 +79,7 @@ func (h *handler) bearerAuth(next http.Handler) http.Handler {
 			return
 		}
 		user, err := h.deps.Users.GetByID(r.Context(), userID)
-		if err != nil || user.ID != userID || !validUser(user) {
+		if err != nil || !validUser(user) || user.ID != userID {
 			unauthorized(w)
 			return
 		}
@@ -91,6 +91,34 @@ func (h *handler) bearerAuth(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), actorContextKey{}, user)
 		ctx = context.WithValue(ctx, tokenContextKey{}, token)
 		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// roleAccess rejects unsupported roles after bearerAuth reloads their identity.
+func (h *handler) roleAccess(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		actor := actorFromContext(r.Context())
+		if !validUser(actor) {
+			unauthorized(w)
+			return
+		}
+		if !isOffice(actor.Role) && !isTech(actor.Role) {
+			writeError(w, http.StatusForbidden, "forbidden", "role cannot access the API")
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (h *handler) managerOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		actor := actorFromContext(r.Context())
+		if !validUser(actor) || actor.Role != "admin" {
+			writeError(w, http.StatusForbidden, "forbidden", "only the manager may use this endpoint")
+			return
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 

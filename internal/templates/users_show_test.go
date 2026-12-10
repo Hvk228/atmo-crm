@@ -22,10 +22,10 @@ func TestUserShowRendersResendWelcomeWhenEligible(t *testing.T) {
 		CanResendWelcome: true,
 	})
 
-	if !strings.Contains(html, `action="/users/42/resend-welcome"`) || !strings.Contains(html, ">Resend Welcome</button>") {
+	if !strings.Contains(html, `action="/users/42/resend-welcome"`) || !strings.Contains(html, ">Отправить приглашение повторно</button>") {
 		t.Fatal("eligible user page did not render the resend welcome action")
 	}
-	assertUserShowOtherActions(t, html, "Enable")
+	assertUserShowOtherActions(t, html, "Включить")
 }
 
 func TestUserShowOmitsResendWelcomeWhenIneligible(t *testing.T) {
@@ -34,16 +34,16 @@ func TestUserShowOmitsResendWelcomeWhenIneligible(t *testing.T) {
 		user         UserRow
 		toggleAction string
 	}{
-		{name: "active", user: UserRow{ID: 42, Name: "Active User", IsActive: true}, toggleAction: "Disable"},
-		{name: "disabled", user: UserRow{ID: 42, Name: "Disabled User", IsActive: false}, toggleAction: "Enable"},
-		{name: "established", user: UserRow{ID: 42, Name: "Established User", IsActive: true}, toggleAction: "Disable"},
+		{name: "active", user: UserRow{ID: 42, Name: "Active User", IsActive: true}, toggleAction: "Отключить"},
+		{name: "disabled", user: UserRow{ID: 42, Name: "Disabled User", IsActive: false}, toggleAction: "Включить"},
+		{name: "established", user: UserRow{ID: 42, Name: "Established User", IsActive: true}, toggleAction: "Отключить"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			html := renderUserShow(t, UserDetailPage{User: tt.user, CanResendWelcome: false})
 
-			if strings.Contains(html, "/users/42/resend-welcome") || strings.Contains(html, ">Resend Welcome</button>") {
+			if strings.Contains(html, "/users/42/resend-welcome") || strings.Contains(html, ">Отправить приглашение повторно</button>") {
 				t.Fatal("ineligible user page rendered the resend welcome action")
 			}
 			assertUserShowOtherActions(t, html, tt.toggleAction)

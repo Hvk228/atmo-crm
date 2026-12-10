@@ -11,12 +11,12 @@ templ ContactViewRow(customerID int64, c ContactRow) {
 			<button class="outline small"
 				hx-get={ templ.URL(fmt.Sprintf("/customers/%d/contacts/%d/edit", customerID, c.ID)) }
 				hx-target={ templ.SafeURL(fmt.Sprintf("#contact-%d", c.ID)) }
-				hx-swap="outerHTML">Edit</button>
+				hx-swap="outerHTML">Изменить</button>
 			<button class="outline contrast small"
 				hx-post={ templ.URL(fmt.Sprintf("/customers/%d/contacts/%d/delete", customerID, c.ID)) }
-				hx-confirm="Delete this contact?"
+				hx-confirm="Удалить этот контакт?"
 				hx-target="#contacts-section"
-				hx-swap="outerHTML">Del</button>
+				hx-swap="outerHTML">Удалить</button>
 		</td>
 	</tr>
 }
@@ -39,12 +39,12 @@ templ ContactViewCard(customerID int64, c ContactRow, readOnly bool) {
 				<button class="outline small customer-add-button"
 					hx-get={ templ.URL(fmt.Sprintf("/customers/%d/contacts/%d/edit?compact=1", customerID, c.ID)) }
 					hx-target={ templ.SafeURL(fmt.Sprintf("#contact-%d", c.ID)) }
-					hx-swap="outerHTML">Edit</button>
+					hx-swap="outerHTML">Изменить</button>
 				<button class="outline contrast small customer-add-button"
 					hx-post={ templ.URL(fmt.Sprintf("/customers/%d/contacts/%d/delete?compact=1", customerID, c.ID)) }
-					hx-confirm="Delete this contact?"
+					hx-confirm="Удалить этот контакт?"
 					hx-target="#contacts-section"
-					hx-swap="outerHTML">Del</button>
+					hx-swap="outerHTML">Удалить</button>
 			</div>
 		}
 	</div>

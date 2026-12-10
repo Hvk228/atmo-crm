@@ -19,10 +19,10 @@ func commentDeleteURL(baseURL string, commentID int64, hideTitle bool) string {
 templ CommentsWidget(p CommentsWidgetData) {
 	<div id={ fmt.Sprintf("comments-%s-%d", p.ObjectType, p.ObjectID) } class="shared-widget">
 		if !p.HideTitle {
-			<h4>Comments</h4>
+			<h4>Комментарии</h4>
 		}
 		if len(p.Comments) == 0 && !p.HideTitle {
-			<p>No comments yet.</p>
+			<p>Комментариев пока нет.</p>
 		} else {
 			for _, c := range p.Comments {
 				<div class="comments-list-item">
@@ -34,7 +34,7 @@ templ CommentsWidget(p CommentsWidgetData) {
 								<button
 									class="outline contrast small customer-add-button comments-delete-button"
 									hx-post={ commentDeleteURL(p.BaseURL, c.ID, p.HideTitle) }
-									hx-confirm="Delete this comment?"
+									hx-confirm="Удалить этот комментарий?"
 									hx-target={ fmt.Sprintf("closest #comments-%s-%d", p.ObjectType, p.ObjectID) }
 									hx-swap="outerHTML"
 								>×</button>
@@ -54,9 +54,9 @@ templ CommentsWidget(p CommentsWidgetData) {
 			>
 				<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
 				<label>
-					<textarea name="content" rows="2" placeholder="Add a comment..." class="comments-textarea"></textarea>
+					<textarea name="content" rows="2" placeholder="Добавить комментарий..." class="comments-textarea"></textarea>
 				</label>
-				<button type="submit" class="outline small customer-add-button comments-submit-button">Add Comment</button>
+				<button type="submit" class="outline small customer-add-button comments-submit-button">Добавить комментарий</button>
 			</form>
 		}
 	</div>

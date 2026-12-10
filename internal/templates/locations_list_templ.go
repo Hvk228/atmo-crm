@@ -36,7 +36,7 @@ func LocationsList(locations []LocationRow, customerID int64, readOnly bool) tem
 			return templ_7745c5c3_Err
 		}
 		if len(locations) > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<table><thead><tr><th>Title</th><th>Address</th><th>Notes</th>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<table><thead><tr><th>Название</th><th>Адрес</th><th>Заметки</th>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -75,7 +75,7 @@ func LocationsList(locations []LocationRow, customerID int64, readOnly bool) tem
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" hx-target=\"#location-form-wrap\" hx-swap=\"innerHTML\" class=\"outline small customer-add-button\">+ Add Location</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" hx-target=\"#location-form-wrap\" hx-swap=\"innerHTML\" class=\"outline small customer-add-button\">+ Добавить адрес</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -143,7 +143,7 @@ func LocationsListCompact(locations []LocationRow, customerID int64, readOnly bo
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" hx-target=\"#location-form-wrap\" hx-swap=\"innerHTML\" class=\"outline small customer-add-button\">+ Add Location</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" hx-target=\"#location-form-wrap\" hx-swap=\"innerHTML\" class=\"outline small customer-add-button\">+ Добавить адрес</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

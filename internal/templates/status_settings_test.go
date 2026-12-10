@@ -25,7 +25,7 @@ func TestStatusSettingsInvoiceRendersCompactFixedRestrictedSlots(t *testing.T) {
 		{Key: "invoice:void", Label: "Void", Statuses: []StatusSettingsRow{{ID: 6, Name: "Void", Color: "#EF4444"}}},
 	}}
 	html := renderStatusSettings(t, data)
-	for _, want := range []string{"<html lang=\"en\" class=\"no-js\"", "classList.remove('no-js')", "status-category-board", "<button type=\"button\" class=\"status-chip\"", "--status-background:rgba(245, 158, 11, 0.30)", "Automatic", "1 record", "Default", "aria-label=\"Edit Invoice Draft status\"", "Save appearance", "autofocus"} {
+	for _, want := range []string{"<html lang=\"ru\" class=\"no-js\"", "classList.remove('no-js')", "status-category-board", "<button type=\"button\" class=\"status-chip\"", "--status-background:rgba(245, 158, 11, 0.30)", "Automatic", "1 record", "Default", "aria-label=\"Edit Invoice Draft status\"", "Save appearance", "autofocus"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("render missing %q", want)
 		}

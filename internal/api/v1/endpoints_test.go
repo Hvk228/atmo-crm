@@ -37,33 +37,35 @@ func TestJobDetailUsesCompanyStatusSeamAndRedactsTechnicianCommercialFields(t *t
 }
 
 func TestStatusTransitionUsesActorAndRedactsTechnicianMutationResponse(t *testing.T) {
-	companyID := int64(12)
+	companyID, fromID := int64(12), int64(8)
 	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "tech", IsActive: true}}
-	jobs := &fakeJobs{byID: &ent.Job{ID: 4, CompanyID: &companyID, CustomerID: 44, JobType: "Repair", BillingType: "hourly", LineItems: `[]`}}
+	jobs := &fakeJobs{byID: &ent.Job{ID: 4, CompanyID: &companyID, StatusID: &fromID, CustomerID: 44, JobType: "Repair", BillingType: "hourly", LineItems: `[]`}}
 	flow := &fakeStatusFlow{}
 	deps := testDependencies(users, jobs)
 	deps.Policy = fakePolicy(true)
 	deps.StatusFlow = flow
+	deps.Statuses = &fakeStatuses{items: []*ent.Status{{ID: 8, CategoryKey: string(statusflow.JobAssigned)}, {ID: 9, CategoryKey: string(statusflow.JobAccepted)}}}
 
 	res := performAuthorized(New(deps), http.MethodPost, "/jobs/4/status", []byte(`{"status_id":9}`))
 
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", res.Code, res.Body.String())
 	}
-	if flow.calls != 1 || flow.actor != (statusflow.Actor{ID: 7, CompanyID: companyID}) || flow.jobID != 4 || flow.statusID != 9 {
+	if flow.calls != 1 || flow.actor != (statusflow.Actor{ID: 7, CompanyID: companyID, Role: "tech"}) || flow.jobID != 4 || flow.statusID != 9 {
 		t.Fatalf("transition calls=%d actor=%+v job=%d status=%d", flow.calls, flow.actor, flow.jobID, flow.statusID)
 	}
 	assertNoCommercialFields(t, res.Body.String())
 }
 
 func TestStatusTransitionMapsServiceError(t *testing.T) {
-	companyID := int64(12)
+	companyID, fromID := int64(12), int64(8)
 	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "tech", IsActive: true}}
-	jobs := &fakeJobs{byID: &ent.Job{ID: 4, CompanyID: &companyID}}
+	jobs := &fakeJobs{byID: &ent.Job{ID: 4, CompanyID: &companyID, StatusID: &fromID}}
 	flow := &fakeStatusFlow{err: statusflow.ErrInvalidTransition}
 	deps := testDependencies(users, jobs)
 	deps.Policy = fakePolicy(true)
 	deps.StatusFlow = flow
+	deps.Statuses = &fakeStatuses{items: []*ent.Status{{ID: 8, CategoryKey: string(statusflow.JobAssigned)}, {ID: 9, CategoryKey: string(statusflow.JobAccepted)}}}
 
 	res := performAuthorized(New(deps), http.MethodPost, "/jobs/4/status", []byte(`{"status_id":9}`))
 
@@ -127,7 +129,7 @@ func TestLogoutRevokesBearerSession(t *testing.T) {
 func TestActiveTimeEntryReturnsCurrentEntry(t *testing.T) {
 	companyID, jobID := int64(12), int64(4)
 	clockIn := time.Date(2026, 7, 18, 10, 0, 0, 0, time.UTC)
-	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "tech", IsActive: true}}
+	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "admin", IsActive: true}}
 	times := &fakeTimeEntries{active: &ent.TimeEntry{ID: 8, CompanyID: &companyID, UserID: 7, JobID: &jobID, ClockIn: clockIn, Notes: "On site"}}
 	deps := testDependencies(users, &fakeJobs{})
 	deps.TimeEntries = times
@@ -145,7 +147,7 @@ func TestActiveTimeEntryReturnsCurrentEntry(t *testing.T) {
 func TestClockInAndOutUseServiceBehavior(t *testing.T) {
 	companyID, jobID := int64(12), int64(4)
 	clockIn := time.Date(2026, 7, 18, 10, 0, 0, 0, time.UTC)
-	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "tech", IsActive: true}}
+	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "admin", IsActive: true}}
 	jobs := &fakeJobs{byID: &ent.Job{ID: jobID, CompanyID: &companyID}}
 	mutations := &fakeMutations{clocked: services.APITimeEntryResult{ID: 8, UserID: 7, JobID: &jobID, ClockIn: clockIn}}
 	deps := testDependencies(users, jobs)
@@ -157,7 +159,7 @@ func TestClockInAndOutUseServiceBehavior(t *testing.T) {
 	if clockInRes.Code != http.StatusCreated {
 		t.Fatalf("clock-in status = %d, body = %s", clockInRes.Code, clockInRes.Body.String())
 	}
-	if mutations.clockInActor != (services.MutationActor{CompanyID: 12, UserID: 7, Role: "tech"}) || mutations.clockInJobID != 4 || mutations.clockInParams.Notes != "Arrived" || mutations.clockInParams.Latitude == nil {
+	if mutations.clockInActor != (services.MutationActor{CompanyID: 12, UserID: 7, Role: "admin"}) || mutations.clockInJobID != 4 || mutations.clockInParams.Notes != "Arrived" || mutations.clockInParams.Latitude == nil {
 		t.Fatalf("clock-in actor = %+v, job = %d, params = %+v", mutations.clockInActor, mutations.clockInJobID, mutations.clockInParams)
 	}
 
@@ -169,7 +171,7 @@ func TestClockInAndOutUseServiceBehavior(t *testing.T) {
 
 func TestClockOutMapsEntryNoLongerActive(t *testing.T) {
 	companyID := int64(12)
-	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "tech", IsActive: true}}
+	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "admin", IsActive: true}}
 	mutations := &fakeMutations{clockOutErr: services.ErrTimeEntryNotActive}
 	deps := testDependencies(users, &fakeJobs{})
 	deps.Mutations = mutations
@@ -181,7 +183,7 @@ func TestClockOutMapsEntryNoLongerActive(t *testing.T) {
 
 func TestMutationErrorsKeepStructuredAPIMappings(t *testing.T) {
 	companyID := int64(12)
-	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Name: "Tech", Role: "tech", IsActive: true}}
+	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Name: "Tech", Role: "admin", IsActive: true}}
 	jobs := &fakeJobs{byID: &ent.Job{ID: 4, CompanyID: &companyID, Subtasks: `[{"title":"Inspect","completed":false}]`}}
 	mutations := &fakeMutations{clockInErr: services.ErrActiveTimeEntry, subtaskErr: services.ErrSubtaskNotFound}
 	deps := testDependencies(users, jobs)
@@ -197,7 +199,7 @@ func TestMutationErrorsKeepStructuredAPIMappings(t *testing.T) {
 
 func TestTransactionMutationErrorsKeepStructuredAPIMappings(t *testing.T) {
 	companyID := int64(12)
-	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "tech", IsActive: true}}
+	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "admin", IsActive: true}}
 	jobs := &fakeJobs{byID: &ent.Job{ID: 4, CompanyID: &companyID, Subtasks: `[{"title":"Inspect","completed":false}]`}}
 
 	for _, test := range []struct {
@@ -242,9 +244,9 @@ func TestClosedAssignedJobRejectsTechnicianStatusAndWorkMutations(t *testing.T) 
 			transition := performAuthorized(api, http.MethodPost, "/jobs/4/status", []byte(`{"status_id":9}`))
 			assertAPIError(t, transition, http.StatusConflict, "job_closed")
 			clockIn := performAuthorized(api, http.MethodPost, "/jobs/4/clock-in", []byte(`{}`))
-			assertAPIError(t, clockIn, http.StatusConflict, "job_closed")
+			assertAPIError(t, clockIn, http.StatusForbidden, "forbidden")
 			subtask := performAuthorized(api, http.MethodPatch, "/jobs/4/subtasks/0", []byte(`{"completed":true}`))
-			assertAPIError(t, subtask, http.StatusConflict, "job_closed")
+			assertAPIError(t, subtask, http.StatusForbidden, "forbidden")
 			if flow.calls != 0 || mutations.clockInCalls != 0 || mutations.subtaskCalls != 0 {
 				t.Fatalf("transition calls = %d, clock-in calls = %d, subtask calls = %d", flow.calls, mutations.clockInCalls, mutations.subtaskCalls)
 			}
@@ -254,9 +256,9 @@ func TestClosedAssignedJobRejectsTechnicianStatusAndWorkMutations(t *testing.T) 
 
 func TestOfficeRoleCanReopenClosedJobThroughStatusTransition(t *testing.T) {
 	companyID, statusID := int64(12), int64(3)
-	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "dispatcher", IsActive: true}}
+	users := &fakeUsers{byID: &ent.User{ID: 7, CompanyID: &companyID, Role: "admin", IsActive: true}}
 	jobs := &fakeJobs{byID: &ent.Job{ID: 4, CompanyID: &companyID, StatusID: &statusID}}
-	statuses := &fakeStatuses{items: []*ent.Status{{ID: statusID, CategoryKey: string(statusflow.JobCompleted)}}}
+	statuses := &fakeStatuses{items: []*ent.Status{{ID: statusID, CategoryKey: string(statusflow.JobCompleted)}, {ID: 9, CategoryKey: string(statusflow.JobNew)}}}
 	flow := &fakeStatusFlow{}
 	deps := testDependencies(users, jobs)
 	deps.Statuses = statuses

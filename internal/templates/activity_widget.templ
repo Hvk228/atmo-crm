@@ -2,9 +2,9 @@ package templates
 
 templ ActivityWidget(p ActivityWidgetData) {
 	<div id={ p.DOMID } class="shared-widget">
-		<h4>Activity</h4>
+		<h4>История действий</h4>
 		if len(p.Entries) == 0 {
-			<p>No activity yet.</p>
+			<p>Действий пока нет.</p>
 		} else {
 			<div class="activity-list">
 				for _, e := range p.Entries {
@@ -14,36 +14,36 @@ templ ActivityWidget(p ActivityWidgetData) {
 							<span class="activity-text">
 								<strong>{ e.ActorName }</strong>
 								{" "}
-								<span class={ activityActionClass(e.Action) }>{ activityVerb(e.Action) }</span>
+								<span class={ activityActionClass(e.Action) }>{ atmoLabel(activityVerb(e.Action)) }</span>
 								{" "}
 								if e.Action == "tag_attached" {
-									{ "tag " }
+									{ "метку " }
 									<strong>{ e.Metadata.TagName }</strong>
-									{ " to " }
+									{ " к " }
 								} else if e.Action == "tag_detached" {
-									{ "tag " }
+									{ "метку " }
 									<strong>{ e.Metadata.TagName }</strong>
-									{ " from " }
+									{ " из " }
 								} else if e.Action == "file_uploaded" {
-									{ "file " }
+									{ "файл " }
 									<strong>{ e.Metadata.FileName }</strong>
-									{ " to " }
+									{ " к " }
 								} else if e.Action == "file_deleted" {
-									{ "file " }
+									{ "файл " }
 									<strong>{ e.Metadata.FileName }</strong>
-									{ " from " }
+									{ " из " }
 								} else if e.Action == "status_changed" {
-									{ "status from " }
+									{ "статус с " }
 									<em>{ e.Metadata.OldStatus }</em>
-									{ " to " }
+									{ " к " }
 									<em>{ e.Metadata.NewStatus }</em>
-									{ " on " }
+									{ " у " }
 								} else if e.Action == "payment_recorded" {
-									{ "payment of $" + e.Metadata.Amount + " to " }
+									{ "платёж $" + e.Metadata.Amount + " к " }
 								} else if e.Action == "payment_deleted" {
-									{ "payment of $" + e.Metadata.Amount + " from " }
+									{ "платёж $" + e.Metadata.Amount + " из " }
 								} else if e.Action == "comment_added" || e.Action == "comment_deleted" {
-									{ "a comment on " }
+									{ "комментарий к " }
 								} else if e.Action == "settings_updated" && e.Metadata.Changed != "" {
 									{ "(" + e.Metadata.Changed + ") of " }
 								}
@@ -60,7 +60,7 @@ templ ActivityWidget(p ActivityWidgetData) {
 								<p class="activity-preview">{ TruncateText(e.Metadata.CommentPreview, 100) }</p>
 							}
 							if ScheduleActivityDetail(e.Metadata) != "" && (e.Action == "scheduled" || e.Action == "rescheduled" || e.Action == "dispatched") {
-								<p class="activity-preview">{ ScheduleActivityDetail(e.Metadata) }</p>
+								<p class="activity-preview">{ atmoScheduleActivityDetail(e.Metadata) }</p>
 							}
 						</div>
 						<small class="activity-time">{ e.CreatedAt }</small>
@@ -68,7 +68,7 @@ templ ActivityWidget(p ActivityWidgetData) {
 				}
 			</div>
 			if p.HasMore && p.ViewAllURL != "" {
-				<footer class="activity-footer"><a href={ templ.URL(p.ViewAllURL) }>View all activity</a></footer>
+				<footer class="activity-footer"><a href={ templ.URL(p.ViewAllURL) }>Вся история действий</a></footer>
 			}
 		}
 	</div>

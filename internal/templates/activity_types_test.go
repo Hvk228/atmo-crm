@@ -145,7 +145,7 @@ func TestActivityNavigationHasNoTotalsOrPageNumbers(t *testing.T) {
 			t.Fatalf("activity index contains legacy pagination %q: %s", unwanted, html)
 		}
 	}
-	if !strings.Contains(html, "Newer") || !strings.Contains(html, "Older") || !strings.Contains(html, "type=customer") {
+	if !strings.Contains(html, "Более новые") || !strings.Contains(html, "Более старые") || !strings.Contains(html, "type=customer") {
 		t.Fatalf("cursor navigation missing preserved filters: %s", html)
 	}
 }

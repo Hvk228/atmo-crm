@@ -57,7 +57,7 @@ func LocationForm(customerID int64) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"> <label>Title <input type=\"text\" name=\"title\" required></label><div class=\"grid\"><label>Address 1 <input type=\"text\" name=\"address_1\"></label> <label>Address 2 <input type=\"text\" name=\"address_2\"></label></div><div class=\"grid form-grid-address\"><label>City <input type=\"text\" name=\"city\"></label> <label>State <input type=\"text\" name=\"state\"></label> <label>ZIP <input type=\"text\" name=\"zip_code\"></label></div><label>Notes <input type=\"text\" name=\"notes\"></label> <label><input type=\"checkbox\" name=\"is_primary\"> Primary</label> <button type=\"submit\">Save</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"> <label>Название <input type=\"text\" name=\"title\" required></label><div class=\"grid\"><label>Адрес <input type=\"text\" name=\"address_1\"></label> <label>Дополнение к адресу <input type=\"text\" name=\"address_2\"></label></div><div class=\"grid form-grid-address\"><label>Город <input type=\"text\" name=\"city\"></label> <label>Регион <input type=\"text\" name=\"state\"></label> <label>Индекс <input type=\"text\" name=\"zip_code\"></label></div><label>Заметки <input type=\"text\" name=\"notes\"></label> <label><input type=\"checkbox\" name=\"is_primary\"> Primary</label> <button type=\"submit\">Сохранить</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -112,7 +112,7 @@ func LocationFormCompact(customerID int64) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\"> <input type=\"hidden\" name=\"compact\" value=\"1\"> <label>Title <input type=\"text\" name=\"title\" required></label> <label>Address 1 <input type=\"text\" name=\"address_1\"></label> <label>Address 2 <input type=\"text\" name=\"address_2\"></label><div class=\"grid form-grid-address\"><label>City <input type=\"text\" name=\"city\"></label> <label>State <input type=\"text\" name=\"state\"></label> <label>ZIP <input type=\"text\" name=\"zip_code\"></label></div><label>Notes <input type=\"text\" name=\"notes\"></label> <label><input type=\"checkbox\" name=\"is_primary\"> Primary</label> <button type=\"submit\" class=\"small\">Save</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\"> <input type=\"hidden\" name=\"compact\" value=\"1\"> <label>Название <input type=\"text\" name=\"title\" required></label> <label>Адрес <input type=\"text\" name=\"address_1\"></label> <label>Дополнение к адресу <input type=\"text\" name=\"address_2\"></label><div class=\"grid form-grid-address\"><label>Город <input type=\"text\" name=\"city\"></label> <label>Регион <input type=\"text\" name=\"state\"></label> <label>Индекс <input type=\"text\" name=\"zip_code\"></label></div><label>Заметки <input type=\"text\" name=\"notes\"></label> <label><input type=\"checkbox\" name=\"is_primary\"> Primary</label> <button type=\"submit\" class=\"small\">Сохранить</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
