@@ -4,9 +4,13 @@ import "fmt"
 import "github.com/freefsm-project/freefsm/internal/services"
 
 templ JobShow(p JobDetail) {
-	@Layout("Заказ — "+p.JobType) {
-		<div class="work-item-detail">
-			if canManageOperational(ctx) && p.ArchivedAt == "" {
+			@Layout("Заказ — "+p.JobType) {
+				<div class="work-item-detail">
+				<div class="job-detail-hero">
+					<div><span class="job-detail-eyebrow">Заказ №{ fmt.Sprintf("%d", p.ID) }</span><h1>{ atmoJobValue(p.JobType) }</h1></div>
+					<span class="status-badge" style={ badgeStyle(p.StatusColor) }>{ atmoJobValue(p.StatusName) }</span>
+				</div>
+				if canManageOperational(ctx) && p.ArchivedAt == "" {
 				<div class="work-item-detail-actions"><a href={ templ.URL(fmt.Sprintf("/jobs/%d/edit", p.ID)) } role="button" class="outline">Редактировать заказ</a></div>
 			}
 			if p.ArchivedAt != "" {

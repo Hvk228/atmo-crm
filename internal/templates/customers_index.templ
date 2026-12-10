@@ -20,7 +20,7 @@ templ CustomerListContent(p CustomerListPageData) {
 			ShowFilter: true, Filters: filterValues("status", p.StatusFilter),
 			FilterCount: activeFilterCount(filterValues("status", p.StatusFilter)),
 		}) {
-			<label>Customer status
+				<label>Статус клиента
 				<select name="status">
 					<option value="">Все статусы</option>
 					for _, s := range []string{"lead", "opportunity", "customer", "lost", "inactive"} {

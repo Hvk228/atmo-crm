@@ -3,6 +3,7 @@ package templates
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/url"
 	"sort"
 	"strconv"
@@ -934,7 +935,13 @@ func invoiceFormNumberValue(p InvoiceFormPageData) string {
 	return fmt.Sprintf("%d", p.Invoice.Number)
 }
 
-func cents(c int64) string { return fmt.Sprintf("$%.2f", float64(c)/100) }
+func cents(c int64) string { return services.FormatFinanceAmount(c) }
+
+func rubleFloat(value float64) string {
+	return services.FormatFinanceAmount(int64(math.Round(value * 100)))
+}
+
+func russianDate(value time.Time) string { return value.Format("02.01.2006") }
 
 func csrfToken(ctx context.Context) string {
 	return middleware.CSRFFromContext(ctx)

@@ -101,36 +101,36 @@ templ CustomerShow(p CustomerShowPageData) {
 }
 
 templ customerCredit(p CustomerShowPageData) {
-	<article class="dashboard-panel"><h3>Customer Credit</h3><p><strong>Available: { cents(p.Settlement.AvailableCreditCents) }</strong></p>
+	<article class="dashboard-panel"><h3>Кредит клиента</h3><p><strong>Доступно: { cents(p.Settlement.AvailableCreditCents) }</strong></p>
 	if len(p.Settlement.Sources) > 0 {
-		<h4>Sources</h4><div style="overflow-x: auto;"><table><thead><tr><th>Date</th><th>Origin</th><th>Original</th><th>Remaining</th></tr></thead><tbody>
+		<h4>Источники</h4><div style="overflow-x: auto;"><table><thead><tr><th>Дата</th><th>Источник</th><th>Исходная сумма</th><th>Остаток</th></tr></thead><tbody>
 		for _, s := range p.Settlement.Sources {
-			<tr><td>{ s.SourceDate.Format("2006-01-02") }</td><td><a href={ templ.URL(fmt.Sprintf("/invoices/%d",s.InvoiceID)) }>Payment { s.SourcePaymentID.String() }</a> { string(s.PaymentMethod) } { s.PaymentReference }</td><td>{ cents(s.OriginalCents) }</td><td>{ cents(s.AvailableCents) }</td></tr>
+			<tr><td>{ russianDate(s.SourceDate) }</td><td><a href={ templ.URL(fmt.Sprintf("/invoices/%d",s.InvoiceID)) }>Платёж { s.SourcePaymentID.String() }</a> { atmoLabel(string(s.PaymentMethod)) } { s.PaymentReference }</td><td>{ cents(s.OriginalCents) }</td><td>{ cents(s.AvailableCents) }</td></tr>
 		}
 		</tbody></table></div>
 	}
 	if len(p.Settlement.Applications) > 0 {
-		<h4>Applications</h4><div style="overflow-x: auto;"><table><tbody>
+		<h4>Зачисления</h4><div style="overflow-x: auto;"><table><tbody>
 		for _, a := range p.Settlement.Applications {
-			<tr><td>{ a.EffectiveDate.Format("2006-01-02") }</td><td><a href={ templ.URL(fmt.Sprintf("/invoices/%d",a.InvoiceID)) }>Invoice</a></td><td>{ cents(a.AmountCents) }</td><td>
+			<tr><td>{ russianDate(a.EffectiveDate) }</td><td><a href={ templ.URL(fmt.Sprintf("/invoices/%d",a.InvoiceID)) }>Счёт</a></td><td>{ cents(a.AmountCents) }</td><td>
 			if a.Reversal != nil {
-				<span>Reversed: { a.Reversal.Reason }</span>
+				<span>Отменено: { a.Reversal.Reason }</span>
 			}
 			</td></tr>
 		}
 		</tbody></table></div>
 	}
 	if p.Customer.ArchivedAt == "" && p.Settlement.AvailableCreditCents > 0 {
-		<details><summary>Refund Available Credit</summary><form action={ templ.URL(fmt.Sprintf("/customers/%d/credit/refunds",p.Customer.ID)) } method="post"><input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/><input type="hidden" name="idempotency_key" value={ p.RefundKey }/><label>Amount<input name="amount" inputmode="decimal" required/></label><label>Method<select name="method"><option value="cash">Cash</option><option value="check">Check</option><option value="credit_card">Credit Card</option><option value="transfer">Transfer</option><option value="other">Other</option></select></label><label>Date<input type="date" name="effective_date" value={ today(ctx) } required/></label><label>Reason<input name="reason" required/></label><label>Reference<input name="reference"/></label><label>Заметки<input name="notes"/></label><button>Refund Credit</button></form></details>
+		<details><summary>Вернуть доступный кредит</summary><form action={ templ.URL(fmt.Sprintf("/customers/%d/credit/refunds",p.Customer.ID)) } method="post"><input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/><input type="hidden" name="idempotency_key" value={ p.RefundKey }/><label>Сумма, ₽<input name="amount" inputmode="decimal" required/></label><label>Способ возврата<select name="method"><option value="cash">Наличные</option><option value="check">Чек</option><option value="credit_card">Карта</option><option value="transfer">Перевод</option><option value="other">Другое</option></select></label><label>Дата<input type="date" name="effective_date" value={ today(ctx) } required/></label><label>Причина<input name="reason" required/></label><label>Номер операции<input name="reference"/></label><label>Заметки<input name="notes"/></label><button>Оформить возврат</button></form></details>
 	}
 	if len(p.Settlement.Refunds) > 0 {
-		<h4>Refunds</h4><div style="overflow-x: auto;"><table><tbody>
+		<h4>Возвраты</h4><div style="overflow-x: auto;"><table><tbody>
 		for _, f := range p.Settlement.Refunds {
-			<tr><td>{ f.EffectiveDate.Format("2006-01-02") }</td><td>{ string(f.Method) }</td><td>{ cents(f.AmountCents) }</td><td>{ f.Reason }</td><td>
+			<tr><td>{ russianDate(f.EffectiveDate) }</td><td>{ atmoLabel(string(f.Method)) }</td><td>{ cents(f.AmountCents) }</td><td>{ f.Reason }</td><td>
 			if f.Reversal != nil {
-				<span>Reversed: { f.Reversal.Reason }</span>
+				<span>Отменено: { f.Reversal.Reason }</span>
 			} else if p.Customer.ArchivedAt == "" {
-				<form action={ templ.URL(fmt.Sprintf("/customers/%d/credit/refunds/%s/reverse",p.Customer.ID,f.ID)) } method="post"><input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/><input type="hidden" name="idempotency_key" value={ f.ReversalKey }/><input type="date" name="effective_date" value={ today(ctx) } required/><input name="reason" placeholder="Reason" required/><button class="outline contrast">Reverse</button></form>
+				<form action={ templ.URL(fmt.Sprintf("/customers/%d/credit/refunds/%s/reverse",p.Customer.ID,f.ID)) } method="post"><input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/><input type="hidden" name="idempotency_key" value={ f.ReversalKey }/><input type="date" name="effective_date" value={ today(ctx) } required/><input name="reason" placeholder="Причина отмены" required/><button class="outline contrast">Отменить возврат</button></form>
 			}
 			</td></tr>
 		}
@@ -163,8 +163,8 @@ templ customerFilesCard(p CustomerShowPageData) {
 }
 
 templ customerFinancialGraph(f CustomerFinancialSummary) {
-	<div class="customer-financial-graph" aria-label={ fmt.Sprintf("Receivables: paid %.2f, current %.2f, overdue %.2f", f.TotalPaid, f.CurrentBalance, f.OverdueBalance) }>
-		<div class="customer-financial-graph-title">Receivables</div>
+	<div class="customer-financial-graph" aria-label={ fmt.Sprintf("Задолженность: оплачено %.2f, текущий остаток %.2f, просрочено %.2f", f.TotalPaid, f.CurrentBalance, f.OverdueBalance) }>
+		<div class="customer-financial-graph-title">Расчёты по счетам</div>
 		<div class="customer-financial-bar">
 			if f.PaidPercent > 0 {
 				<span class="customer-financial-paid" style={ fmt.Sprintf("width:%d%%", f.PaidPercent) }></span>
@@ -177,9 +177,9 @@ templ customerFinancialGraph(f CustomerFinancialSummary) {
 			}
 		</div>
 		<div class="customer-financial-legend">
-			<span><i class="customer-financial-paid-dot"></i>Paid { fmt.Sprintf("$%.2f", f.TotalPaid) }</span>
-			<span><i class="customer-financial-open-dot"></i>Current { fmt.Sprintf("$%.2f", f.CurrentBalance) }</span>
-			<span><i class="customer-financial-overdue-dot"></i>Overdue { fmt.Sprintf("$%.2f", f.OverdueBalance) }</span>
+			<span><i class="customer-financial-paid-dot"></i>Оплачено { rubleFloat(f.TotalPaid) }</span>
+			<span><i class="customer-financial-open-dot"></i>К оплате { rubleFloat(f.CurrentBalance) }</span>
+			<span><i class="customer-financial-overdue-dot"></i>Просрочено { rubleFloat(f.OverdueBalance) }</span>
 		</div>
 	</div>
 }
@@ -255,10 +255,10 @@ templ customerJobsCard(p CustomerShowPageData) {
 
 templ customerEstimatesCard(p CustomerShowPageData) {
 	<article class="dashboard-panel">
-		@customerDashboardCardTop("Estimates", fmt.Sprintf("/estimates?customer_id=%d", p.Customer.ID))
+		@customerDashboardCardTop("Сметы", fmt.Sprintf("/estimates?customer_id=%d", p.Customer.ID))
 		<table><tbody>
 			if len(p.Estimates) == 0 {
-				<tr><td class="dashboard-empty">No estimates</td></tr>
+				<tr><td class="dashboard-empty">Смет нет</td></tr>
 			}
 			for _, e := range p.Estimates {
 				<tr><td><a href={ templ.URL(fmt.Sprintf("/estimates/%d", e.ID)) }>{ e.Title }</a></td><td>{ e.StatusName }</td><td><small>{ e.CreatedAt }</small></td></tr>
@@ -269,10 +269,10 @@ templ customerEstimatesCard(p CustomerShowPageData) {
 
 templ customerInvoicesCard(p CustomerShowPageData) {
 	<article class="dashboard-panel">
-		@customerDashboardCardTop("Invoices", fmt.Sprintf("/invoices?customer_id=%d", p.Customer.ID))
+		@customerDashboardCardTop("Счета", fmt.Sprintf("/invoices?customer_id=%d", p.Customer.ID))
 		<table><tbody>
 			if len(p.Invoices) == 0 {
-				<tr><td class="dashboard-empty">No invoices</td></tr>
+				<tr><td class="dashboard-empty">Счетов нет</td></tr>
 			}
 			for _, i := range p.Invoices {
 				<tr><td><a href={ templ.URL(fmt.Sprintf("/invoices/%d", i.ID)) }>{ i.Title }</a></td><td>{ i.StatusName } / { i.SettlementState }</td><td><small>{ i.DueDate }</small></td></tr>

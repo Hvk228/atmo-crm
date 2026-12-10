@@ -21,7 +21,7 @@ func TestInvoiceShowRendersSeparateSettlementAndReversedHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := out.String()
-	for _, want := range []string{"Sent", "partially_paid", "$100.00", "$25.00", "$75.00", "Reversed", "duplicate"} {
+	for _, want := range []string{"Sent", "partially_paid", "100,00 ₽", "25,00 ₽", "75,00 ₽", "Reversed", "duplicate"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("rendered invoice missing %q", want)
 		}
@@ -39,12 +39,12 @@ func TestCustomerShowCreditIsRoleVisibleAndIncludesRefundHistory(t *testing.T) {
 		return out.String()
 	}
 	admin := render("admin")
-	for _, want := range []string{"Customer Credit", "$5.00", "requested", "returned"} {
+	for _, want := range []string{"Кредит клиента", "5,00 ₽", "requested", "returned"} {
 		if !strings.Contains(admin, want) {
 			t.Errorf("admin view missing %q", want)
 		}
 	}
-	if strings.Contains(render("technician"), "Customer Credit") {
+	if strings.Contains(render("technician"), "Кредит клиента") {
 		t.Error("technician view exposed customer credit")
 	}
 }

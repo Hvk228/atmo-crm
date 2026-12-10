@@ -144,19 +144,19 @@ func normalizeSchedulePeriod(period, tab string) string {
 func (h *ScheduleHandler) DispatchUpdate(w http.ResponseWriter, r *http.Request) {
 	loc := middleware.CompanyLocation(r.Context())
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "invalid form", http.StatusBadRequest)
+		http.Error(w, "Некорректная форма", http.StatusBadRequest)
 		return
 	}
 	jobID, _ := strconv.ParseInt(r.FormValue("job_id"), 10, 64)
 	userID, _ := strconv.ParseInt(r.FormValue("user_id"), 10, 64)
 	date, err := time.ParseInLocation("2006-01-02", r.FormValue("date"), loc)
 	if err != nil || jobID <= 0 || userID <= 0 {
-		http.Error(w, "invalid schedule move", http.StatusBadRequest)
+		http.Error(w, "Некорректные данные переноса в расписании", http.StatusBadRequest)
 		return
 	}
 	j, err := h.jobSvc.GetByID(r.Context(), jobID)
 	if err != nil {
-		http.Error(w, "job not found", http.StatusNotFound)
+		http.Error(w, "Заказ не найден", http.StatusNotFound)
 		return
 	}
 	oldStart := j.StartTime
@@ -181,7 +181,7 @@ func (h *ScheduleHandler) DispatchUpdate(w http.ResponseWriter, r *http.Request)
 	if formHour := r.FormValue("hour"); formHour != "" {
 		parsedHour, _ := strconv.Atoi(formHour)
 		if parsedHour < 0 || parsedHour > 23 {
-			http.Error(w, "invalid schedule move", http.StatusBadRequest)
+			http.Error(w, "Некорректные данные переноса в расписании", http.StatusBadRequest)
 			return
 		}
 		hour = parsedHour
@@ -197,7 +197,7 @@ func (h *ScheduleHandler) DispatchUpdate(w http.ResponseWriter, r *http.Request)
 	end := start.Add(time.Duration(duration) * time.Hour)
 	result, err := h.jobSvc.Move(r.Context(), jobID, userID, start, end)
 	if err != nil {
-		http.Error(w, "move job", http.StatusInternalServerError)
+		http.Error(w, "Не удалось перенести заказ", http.StatusInternalServerError)
 		return
 	}
 	h.recordScheduleActivity(r, result, oldStart, oldEnd, &start, &end, firstAssignmentName(oldAssignments), h.userName(r.Context(), userID), "dispatch")
@@ -207,18 +207,18 @@ func (h *ScheduleHandler) DispatchUpdate(w http.ResponseWriter, r *http.Request)
 func (h *ScheduleHandler) CalendarMove(w http.ResponseWriter, r *http.Request) {
 	loc := middleware.CompanyLocation(r.Context())
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "invalid form", http.StatusBadRequest)
+		http.Error(w, "Некорректная форма", http.StatusBadRequest)
 		return
 	}
 	jobID, _ := strconv.ParseInt(r.FormValue("job_id"), 10, 64)
 	date, err := time.ParseInLocation("2006-01-02", r.FormValue("date"), loc)
 	if err != nil || jobID <= 0 {
-		http.Error(w, "invalid calendar move", http.StatusBadRequest)
+		http.Error(w, "Некорректные данные переноса в календаре", http.StatusBadRequest)
 		return
 	}
 	j, err := h.jobSvc.GetByID(r.Context(), jobID)
 	if err != nil {
-		http.Error(w, "job not found", http.StatusNotFound)
+		http.Error(w, "Заказ не найден", http.StatusNotFound)
 		return
 	}
 	oldStart := j.StartTime
@@ -233,7 +233,7 @@ func (h *ScheduleHandler) CalendarMove(w http.ResponseWriter, r *http.Request) {
 	if formHour := r.FormValue("hour"); formHour != "" {
 		parsedHour, _ := strconv.Atoi(formHour)
 		if parsedHour < 0 || parsedHour > 23 {
-			http.Error(w, "invalid calendar move", http.StatusBadRequest)
+			http.Error(w, "Некорректные данные переноса в календаре", http.StatusBadRequest)
 			return
 		}
 		hour = parsedHour
@@ -255,7 +255,7 @@ func (h *ScheduleHandler) CalendarMove(w http.ResponseWriter, r *http.Request) {
 	end := start.Add(time.Duration(duration) * time.Hour)
 	result, err := h.jobSvc.MoveTime(r.Context(), jobID, start, end)
 	if err != nil {
-		http.Error(w, "move job", http.StatusInternalServerError)
+		http.Error(w, "Не удалось перенести заказ", http.StatusInternalServerError)
 		return
 	}
 	h.recordScheduleActivity(r, result, oldStart, oldEnd, &start, &end, "", "", "calendar")
@@ -456,7 +456,7 @@ func (h *ScheduleHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *ScheduleHandler) Dispatch(w http.ResponseWriter, r *http.Request) {
 	u, _ := middleware.UserFromContext(r.Context())
 	if !isAdminOrDispatcher(u) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		http.Error(w, "Доступ запрещён", http.StatusForbidden)
 		return
 	}
 	loc := middleware.CompanyLocation(r.Context())

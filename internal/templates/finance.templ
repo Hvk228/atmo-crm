@@ -12,7 +12,7 @@ templ FinancePageContent(p FinancePageData) {
 	<section class="page-heading">
 		<div><h1>Финансы</h1><p>Поступления и оплаченные расходы. Денежный результат не является бухгалтерской чистой прибылью.</p></div>
 	</section>
-	<nav aria-label="Период отчёта"><ul>
+	<nav class="finance-period-nav" aria-label="Период отчёта"><ul>
 		<li><a href="/finance?period=day" aria-current?={ p.PeriodKey == "day" }>День</a></li>
 		<li><a href="/finance?period=week" aria-current?={ p.PeriodKey == "week" }>Неделя</a></li>
 		<li><a href="/finance?period=month" aria-current?={ p.PeriodKey == "month" }>Месяц</a></li>
@@ -21,14 +21,36 @@ templ FinancePageContent(p FinancePageData) {
 	if p.Flash != "" {
 		<article role="status">{ p.Flash }</article>
 	}
-	<div class="grid">
-			<article><header>Поступления клиентов</header><h2>{ p.Receipts }</h2><small>Полученные платежи за вычетом выплат возвратов клиентам</small></article>
-		<article><header>Оплаченные расходы</header><h2>{ p.Expenses }</h2><small>Расходы за выбранный период</small></article>
-			<article><header>Денежный результат</header><h2>{ p.MoneyResult }</h2><small>Чистые денежные поступления минус оплаченные расходы</small></article>
-		<article><header>Текущая задолженность клиентов</header><h2>{ p.Outstanding }</h2><small>Остаток по выставленным счетам</small></article>
+	<div class="finance-kpis">
+		<article class="finance-kpi finance-kpi-income"><small>Поступления клиентов</small><strong>{ p.Receipts }</strong><span>С учётом возвратов</span></article>
+		<article class="finance-kpi finance-kpi-expense"><small>Оплаченные расходы</small><strong>{ p.Expenses }</strong><span>За выбранный период</span></article>
+		<article class="finance-kpi finance-kpi-result"><small>Денежный результат</small><strong>{ p.MoneyResult }</strong><span>Поступления минус расходы</span></article>
+		<article class="finance-kpi finance-kpi-debt"><small>Задолженность клиентов</small><strong>{ p.Outstanding }</strong><span>Остаток по счетам</span></article>
 	</div>
-	<section>
-		<h2>Поступления по счетам</h2>
+	<div class="finance-visuals">
+		<section class="finance-panel finance-flow-panel">
+			<header><div><small>Сводка за период</small><h2>Движение денежных средств</h2></div><span class="finance-period-chip">{ p.PeriodLabel }</span></header>
+			<div class="finance-flow-chart" role="img" aria-label="Сравнение поступлений клиентов и оплаченных расходов за выбранный период">
+				<div class="finance-flow-row"><span>Поступления</span><div class="finance-flow-track"><i class="income" style={ fmt.Sprintf("width:%d%%", financeChartWidth(p.ReceiptsCents, financeChartMax(p.ReceiptsCents, p.ExpensesCents))) }></i></div><strong>{ p.Receipts }</strong></div>
+				<div class="finance-flow-row"><span>Расходы</span><div class="finance-flow-track"><i class="expense" style={ fmt.Sprintf("width:%d%%", financeChartWidth(p.ExpensesCents, financeChartMax(p.ReceiptsCents, p.ExpensesCents))) }></i></div><strong>{ p.Expenses }</strong></div>
+			</div>
+			<small class="finance-chart-note">Показаны фактические суммы за выбранный период.</small>
+		</section>
+		<section class="finance-panel finance-categories-panel">
+			<header><div><small>Состав затрат</small><h2>Расходы по категориям</h2></div></header>
+			if len(p.CategoryRows) == 0 {
+				<p class="finance-empty">Расходов за период нет.</p>
+			} else {
+				<div class="finance-category-bars">
+					for _, row := range p.CategoryRows {
+						<div class="finance-category-row"><div class="finance-category-label"><span>{ row.Label }</span><strong>{ row.Amount }</strong></div><div class="finance-flow-track"><i style={ fmt.Sprintf("width:%d%%", financeChartWidth(row.AmountCents, p.LargestCategoryCents)) }></i></div></div>
+					}
+				</div>
+			}
+		</section>
+	</div>
+	<section class="finance-panel finance-receipts-panel">
+		<div class="finance-section-heading"><div><small>Реестр платежей</small><h2>Поступления</h2></div><span class="finance-period-chip">{ p.PeriodLabel }</span></div>
 		<div class="overflow-auto"><table><thead><tr><th>Дата</th><th>Счёт / клиент</th><th>Способ</th><th>Получено</th></tr></thead><tbody>
 			for _, row := range p.ReceiptRows {
 				<tr><td>{ row.Date }</td><td>{ row.Invoice }</td><td>{ row.Method }</td><td>{ row.Amount }</td></tr>
@@ -37,10 +59,10 @@ templ FinancePageContent(p FinancePageData) {
 				<tr><td colspan="4">За период поступлений нет.</td></tr>
 			}
 		</tbody></table></div>
-			<small>Строки показывают полученные платежи из реестра FreeFSM; сводная сумма учитывает возвраты из реестра расчётов. Применение кредита не считается новым поступлением.</small>
+		<small>Строки показывают полученные платежи из реестра FreeFSM; сводная сумма учитывает возвраты из реестра расчётов. Применение кредита не считается новым поступлением.</small>
 	</section>
-	<div class="grid">
-		<section>
+	<div class="finance-lower-grid">
+		<section class="finance-panel">
 			<h2>Расходы по категориям</h2>
 			<div class="overflow-auto"><table><thead><tr><th>Категория</th><th>Сумма за период</th></tr></thead><tbody>
 				for _, row := range p.CategoryRows {
@@ -51,7 +73,7 @@ templ FinancePageContent(p FinancePageData) {
 				}
 			</tbody></table></div>
 		</section>
-		<section>
+		<section class="finance-panel">
 			<h2>Выплаты мастерам</h2>
 			<div class="overflow-auto"><table><thead><tr><th>Сотрудник</th><th>Выплачено</th></tr></thead><tbody>
 				for _, row := range p.PayoutRows {
@@ -64,7 +86,7 @@ templ FinancePageContent(p FinancePageData) {
 			<small>Выплаты входят в общую сумму расходов.</small>
 		</section>
 	</div>
-	<section>
+	<section class="finance-panel finance-expense-form">
 		<h2>Добавить расход или выплату</h2>
 		<form action="/finance/expenses" method="post" hx-boost="false">
 			<input type="hidden" name="csrf_token" value={ csrfToken(ctx) }/>
@@ -107,7 +129,7 @@ templ FinancePageContent(p FinancePageData) {
 			(function(){var c=document.getElementById('finance-category'),f=document.getElementById('finance-payee-field'),p=document.getElementById('finance-payee');function sync(){var yes=c.value==='master_payout';f.hidden=!yes;p.required=yes;p.disabled=!yes;}c.addEventListener('change',sync);sync();})();
 		</script>
 	</section>
-	<section>
+	<section class="finance-panel">
 		<h2>История расходов и выплат</h2>
 		<div class="overflow-auto"><table><thead><tr><th>Дата</th><th>Категория</th><th>Сумма</th><th>Ответственный / мастер</th><th>Заказ</th><th>Комментарий</th></tr></thead><tbody>
 			for _, row := range p.ExpenseRows {
@@ -126,4 +148,11 @@ templ FinancePageContent(p FinancePageData) {
 			}
 		</tbody></table></div>
 	</section>
+}
+
+func financeChartMax(first, second int64) int64 {
+	if first > second {
+		return first
+	}
+	return second
 }

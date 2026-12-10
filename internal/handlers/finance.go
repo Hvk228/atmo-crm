@@ -36,27 +36,30 @@ func (h *FinanceHandler) Index(w http.ResponseWriter, r *http.Request) {
 	}
 	period, err := h.service.PeriodBounds(r.Context(), actor, periodKey)
 	if err != nil {
-		http.Error(w, "Invalid finance period", http.StatusBadRequest)
+		http.Error(w, "Некорректный период отчёта", http.StatusBadRequest)
 		return
 	}
 	overview, err := h.service.Overview(r.Context(), actor, period)
 	if err != nil {
 		log.Printf("finance overview failed: %v", err)
-		http.Error(w, "Unable to load financial data", http.StatusInternalServerError)
+		http.Error(w, "Не удалось загрузить финансовые данные", http.StatusInternalServerError)
 		return
 	}
 	users, jobs, err := h.service.Options(r.Context(), actor)
 	if err != nil {
 		log.Printf("finance options failed: %v", err)
-		http.Error(w, "Unable to load financial form", http.StatusInternalServerError)
+		http.Error(w, "Не удалось загрузить форму финансовой операции", http.StatusInternalServerError)
 		return
 	}
 	loc := period.Start.Location()
 	today := time.Now().In(loc).Format("2006-01-02")
 	endLabel := period.End.AddDate(0, 0, -1).Format("02.01.2006")
-	data := templates.FinancePageData{PeriodKey: periodKey, PeriodLabel: period.Start.Format("02.01.2006") + " — " + endLabel, PeriodStart: period.Start.Format("2006-01-02"), PeriodEnd: period.End.Format("2006-01-02"), Today: today, Flash: r.URL.Query().Get("flash"), Receipts: services.FormatFinanceAmount(overview.ReceiptsCents), Expenses: services.FormatFinanceAmount(overview.ExpensesCents), MoneyResult: services.FormatFinanceAmount(overview.MoneyResultCents), Outstanding: services.FormatFinanceAmount(overview.OutstandingCents)}
+	data := templates.FinancePageData{PeriodKey: periodKey, PeriodLabel: period.Start.Format("02.01.2006") + " — " + endLabel, PeriodStart: period.Start.Format("2006-01-02"), PeriodEnd: period.End.Format("2006-01-02"), Today: today, Flash: r.URL.Query().Get("flash"), Receipts: services.FormatFinanceAmount(overview.ReceiptsCents), Expenses: services.FormatFinanceAmount(overview.ExpensesCents), MoneyResult: services.FormatFinanceAmount(overview.MoneyResultCents), Outstanding: services.FormatFinanceAmount(overview.OutstandingCents), ReceiptsCents: overview.ReceiptsCents, ExpensesCents: overview.ExpensesCents}
 	for _, x := range overview.Categories {
-		data.CategoryRows = append(data.CategoryRows, templates.FinanceCategoryRow{Label: financeCategoryLabel(x.Category), Amount: services.FormatFinanceAmount(x.AmountCents)})
+		data.CategoryRows = append(data.CategoryRows, templates.FinanceCategoryRow{Label: financeCategoryLabel(x.Category), Amount: services.FormatFinanceAmount(x.AmountCents), AmountCents: x.AmountCents})
+		if x.AmountCents > data.LargestCategoryCents {
+			data.LargestCategoryCents = x.AmountCents
+		}
 	}
 	for _, x := range overview.Payouts {
 		data.PayoutRows = append(data.PayoutRows, templates.FinancePayoutRow{Payee: x.PayeeName, Amount: services.FormatFinanceAmount(x.AmountCents)})
@@ -66,7 +69,7 @@ func (h *FinanceHandler) Index(w http.ResponseWriter, r *http.Request) {
 		if x.JobID > 0 {
 			job = fmt.Sprintf("#%d · %s", x.JobID, x.JobTitle)
 		}
-		data.ExpenseRows = append(data.ExpenseRows, templates.FinanceExpenseRow{Category: financeCategoryLabel(x.Category), Amount: services.FormatFinanceAmount(x.AmountCents), Date: x.PaidOn, Comment: x.Comment, Responsible: x.ResponsibleName, Payee: x.PayeeName, Job: job})
+		data.ExpenseRows = append(data.ExpenseRows, templates.FinanceExpenseRow{Category: financeCategoryLabel(x.Category), Amount: services.FormatFinanceAmount(x.AmountCents), Date: financeDisplayDate(x.PaidOn), Comment: x.Comment, Responsible: x.ResponsibleName, Payee: x.PayeeName, Job: job})
 	}
 	for _, x := range overview.Receipts {
 		invoice := fmt.Sprintf("Счёт №%d", x.InvoiceID)
@@ -76,7 +79,7 @@ func (h *FinanceHandler) Index(w http.ResponseWriter, r *http.Request) {
 		if x.InvoiceTitle != "" {
 			invoice += " · " + x.InvoiceTitle
 		}
-		data.ReceiptRows = append(data.ReceiptRows, templates.FinanceReceiptRow{Date: x.ReceivedOn, Invoice: invoice + " / " + x.Customer, Method: financePaymentMethod(x.Method), Amount: services.FormatFinanceAmount(x.AmountCents)})
+		data.ReceiptRows = append(data.ReceiptRows, templates.FinanceReceiptRow{Date: financeDisplayDate(x.ReceivedOn), Invoice: invoice + " / " + x.Customer, Method: financePaymentMethod(x.Method), Amount: services.FormatFinanceAmount(x.AmountCents)})
 	}
 	for _, x := range users {
 		data.Users = append(data.Users, templates.FinanceUserRow{ID: x.ID, Name: x.Name, Role: x.Role})
@@ -89,9 +92,17 @@ func (h *FinanceHandler) Index(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func financeDisplayDate(value string) string {
+	d, err := time.Parse("2006-01-02", value)
+	if err != nil {
+		return value
+	}
+	return d.Format("02.01.2006")
+}
+
 func (h *FinanceHandler) CreateExpense(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "Invalid form", http.StatusBadRequest)
+		http.Error(w, "Некорректная форма", http.StatusBadRequest)
 		return
 	}
 	parseID := func(key string) (int64, error) {
@@ -107,31 +118,31 @@ func (h *FinanceHandler) CreateExpense(w http.ResponseWriter, r *http.Request) {
 	}
 	responsible, err := parseID("responsible_id")
 	if err != nil {
-		http.Error(w, "Invalid responsible employee", http.StatusBadRequest)
+		http.Error(w, "Выбран некорректный ответственный сотрудник", http.StatusBadRequest)
 		return
 	}
 	payee, err := parseID("payee_id")
 	if err != nil {
-		http.Error(w, "Invalid payout employee", http.StatusBadRequest)
+		http.Error(w, "Выбран некорректный получатель выплаты", http.StatusBadRequest)
 		return
 	}
 	job, err := parseID("job_id")
 	if err != nil {
-		http.Error(w, "Invalid job", http.StatusBadRequest)
+		http.Error(w, "Выбран некорректный заказ", http.StatusBadRequest)
 		return
 	}
 	_, err = h.service.CreateExpense(r.Context(), h.actor(r), services.CreateFinanceExpense{Category: r.FormValue("category"), Amount: r.FormValue("amount"), PaidOn: r.FormValue("paid_on"), Comment: r.FormValue("comment"), ResponsibleID: responsible, PayeeID: payee, JobID: job})
 	if err != nil {
 		if errors.Is(err, services.ErrFinanceForbidden) {
-			http.Error(w, "Forbidden", http.StatusForbidden)
+			http.Error(w, "Доступ запрещён", http.StatusForbidden)
 			return
 		}
 		if errors.Is(err, services.ErrInvalidExpense) || errors.Is(err, services.ErrFinanceNotFound) {
-			http.Error(w, "Invalid expense, employee or job", http.StatusBadRequest)
+			http.Error(w, "Проверьте данные расхода, сотрудника и заказа", http.StatusBadRequest)
 			return
 		}
 		log.Printf("record finance expense: %v", err)
-		http.Error(w, "Unable to record expense", http.StatusInternalServerError)
+		http.Error(w, "Не удалось записать расход", http.StatusInternalServerError)
 		return
 	}
 	period := r.URL.Query().Get("period")

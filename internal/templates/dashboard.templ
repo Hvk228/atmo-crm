@@ -8,6 +8,7 @@ import (
 
 templ DashboardPage(p DashboardData) {
 	@Layout("Обзор") {
+		<section class="page-heading"><div><h1>Обзор</h1><p>Сводка по текущей работе ATMO CRM</p></div></section>
 		if canAdmin(ctx) {
 		<div class="dashboard-toolbar">
 			if p.EditMode {

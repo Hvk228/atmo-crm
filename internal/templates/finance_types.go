@@ -3,6 +3,7 @@ package templates
 type FinancePageData struct {
 	PeriodKey, PeriodLabel, PeriodStart, PeriodEnd, Today, Flash string
 	Receipts, Expenses, MoneyResult, Outstanding                 string
+	ReceiptsCents, ExpensesCents, LargestCategoryCents           int64
 	CategoryRows                                                 []FinanceCategoryRow
 	ExpenseRows                                                  []FinanceExpenseRow
 	ReceiptRows                                                  []FinanceReceiptRow
@@ -10,7 +11,10 @@ type FinancePageData struct {
 	Users                                                        []FinanceUserRow
 	Jobs                                                         []FinanceJobRow
 }
-type FinanceCategoryRow struct{ Label, Amount string }
+type FinanceCategoryRow struct {
+	Label, Amount string
+	AmountCents   int64
+}
 type FinanceExpenseRow struct{ Category, Amount, Date, Comment, Responsible, Payee, Job string }
 type FinanceReceiptRow struct{ Date, Invoice, Customer, Method, Amount string }
 type FinancePayoutRow struct{ Payee, Amount string }
@@ -22,4 +26,18 @@ type FinanceUserRow struct {
 type FinanceJobRow struct {
 	ID    int64
 	Title string
+}
+
+func financeChartWidth(value, maximum int64) int {
+	if value <= 0 || maximum <= 0 {
+		return 0
+	}
+	width := int(float64(value) * 100 / float64(maximum))
+	if width < 4 {
+		return 4
+	}
+	if width > 100 {
+		return 100
+	}
+	return width
 }
